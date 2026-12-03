@@ -1,0 +1,157 @@
+// 8-hud.js — DOM HUD + screens: race HUD (LAP, speed, fruit, item, drift bar, minimap,
+// position tower, camera badge), character select, results and trophy podium.
+// The HUD is DOM so it stays razor-sharp at 768x480 and at 300px.
+import { CHARACTERS, cssHex, CUP_COINS } from './2-characters.js';
+import { CAMERA_MODES } from './6b-cameraController.js';
+import { cornerNameAt } from './1-trackData.js';
+
+export function buildHud(root) {
+  root.innerHTML = `
+  <div id="hud-top">
+    <div id="posTower"></div>
+    <div id="titleCard"><div id="titleText">AETHER KART: EMERALD RUINS</div>
+      <div id="itemSlot"><div class="itemLabel">MYSTERY ITEM</div><div id="itemName">EMPTY</div></div>
+      <div id="finishBanner">FINISH LINE</div></div>
+    <div id="fruitBox"><div id="fruitText">AETHER FRUIT 0/10</div><div id="fruitBar"><div id="fruitFill"></div></div>
+      <div id="juicedTag">+ JUICED +</div><div id="credits">CREDITS 03</div></div>
+  </div>
+  <div id="eventToast"></div>
+  <div id="countdown"></div>
+  <div id="minimapWrap"><canvas id="minimap" width="220" height="170"></canvas><div id="cornerLabel"></div></div>
+  <div id="speedo"><div id="speedNum">0</div><div id="speedUnit">KM/H</div>
+    <div id="driftLabel">TURBO I</div><div id="driftBar"><div id="driftFill"></div></div></div>
+  <div id="camBadge" title="Click to change camera (C)">CHASE CAM</div>
+  <div id="helpBar">WASD / ARROWS MOVE &bull; SHIFT DRIFT &bull; SPACE ITEM &bull; C CAMERA &bull; V LOOK-BACK &bull; ESC PAUSE</div>
+  <div id="screenOverlay"></div>`;
+  return {
+    posTower: root.querySelector('#posTower'),
+    titleText: root.querySelector('#titleText'),
+    itemName: root.querySelector('#itemName'),
+    finishBanner: root.querySelector('#finishBanner'),
+    fruitText: root.querySelector('#fruitText'),
+    fruitFill: root.querySelector('#fruitFill'),
+    juicedTag: root.querySelector('#juicedTag'),
+    eventToast: root.querySelector('#eventToast'),
+    countdown: root.querySelector('#countdown'),
+    minimap: root.querySelector('#minimap'),
+    cornerLabel: root.querySelector('#cornerLabel'),
+    speedNum: root.querySelector('#speedNum'),
+    driftLabel: root.querySelector('#driftLabel'),
+    driftFill: root.querySelector('#driftFill'),
+    camBadge: root.querySelector('#camBadge'),
+    overlay: root.querySelector('#screenOverlay'),
+    hud: root,
+  };
+}
+
+export function updateHud(h, race, cameraName, lookBack) {
+  const p = race.player;
+  h.titleText.textContent = 'AETHER KART: ' + race.track.name.toUpperCase();
+  h.itemName.textContent = p.item ? p.item.replace(/-/g, ' ').toUpperCase() : 'EMPTY';
+  h.fruitText.textContent = 'AETHER FRUIT ' + p.fruit + '/10';
+  h.fruitFill.style.width = (p.fruit * 10) + '%';
+  h.juicedTag.style.visibility = p.juiced ? 'visible' : 'hidden';
+  h.finishBanner.style.visibility = (p.lap === 3) ? 'visible' : 'hidden';
+  h.speedNum.textContent = Math.round(p.speed * 3.6);
+  const tier = p.driftHeld ? (p.driftCharge >= 1.5 ? 'TURBO III' : p.driftCharge >= 0.7 ? 'TURBO II' : 'TURBO I')
+    : (p.boostTime > 0 ? 'TURBO III' : 'TURBO I');
+  h.driftLabel.textContent = tier + (p.driftHeld ? ' CHARGING' : p.boostTime > 0 ? ' BOOST!' : '');
+  const charge = p.driftHeld ? Math.min(1, p.driftCharge / 1.5) : (p.boostTime > 0 ? Math.min(1, p.boostTime / 2.2) : 0);
+  h.driftFill.style.width = Math.round(charge * 100) + '%';
+  h.driftFill.style.background = p.driftCharge >= 1.5 || p.boostTime > 0 ? '#ffd23b' : p.driftCharge >= 0.7 ? '#ff8a2a' : '#3fb8ff';
+  h.camBadge.textContent = (lookBack ? 'LOOK-BACK' : cameraName) + '  [C]';
+  // Position tower P1..P6 with lap.
+  const sorted = [...race.racers].sort((a, b) => b.progress - a.progress);
+  h.posTower.innerHTML = sorted.map((r, i) => {
+    const me = r === p;
+    return `<div class="posRow${me ? ' me' : ''}"><span class="posNum">P${i + 1}</span><span class="posDot" style="background:${cssHex(r.charDef ? r.charDef.kart : 0x888888)}"></span><span class="posName">${r.name}</span><span class="posLap">LAP ${Math.min(3, r.lap)}/3</span></div>`;
+  }).join('');
+  // Minimap: track outline + racer dots.
+  const ctx = h.minimap.getContext('2d');
+  ctx.clearRect(0, 0, 220, 170);
+  const pts = race.arc.samples;
+  let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+  pts.forEach(([x, z]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); });
+  const sx = 200 / (maxX - minX), sz = 150 / (maxZ - minZ), sc = Math.min(sx, sz);
+  const ox = 10 - minX * sc, oz = 10 - minZ * sc;
+  ctx.lineWidth = 7; ctx.strokeStyle = '#2fae5f'; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  pts.forEach(([x, z], i) => { const px = ox + x * sc, py = oz + z * sc; i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py); });
+  ctx.closePath(); ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#e8f5e8'; ctx.stroke();
+  race.racers.forEach((r) => {
+    const pose = race.arc.poseAt(r.s, r.lateral);
+    ctx.fillStyle = r === p ? '#ffd23b' : '#ffffff';
+    ctx.beginPath(); ctx.arc(ox + pose.x * sc, oz + pose.z * sc, r === p ? 5 : 3.5, 0, 7); ctx.fill();
+  });
+  const frac = ((p.s % race.arc.length) + race.arc.length) % race.arc.length / race.arc.length;
+  h.cornerLabel.textContent = cornerNameAt(frac) + '  •  LAP ' + Math.min(3, p.lap) + '/3';
+  if (race.lastEvent) { h.eventToast.textContent = race.lastEvent; h.eventToast.style.opacity = 1; }
+}
+
+export function showCharacterSelect(h, selectedId, mode, onPick) {
+  h.hud.classList.add('overlay-on');
+  const sel = CHARACTERS.find((c) => c.id === selectedId);
+  h.overlay.innerHTML = `
+  <div class="selectScreen">
+    <div class="selectTitle">CHARACTER SELECT</div>
+    <div class="selectGrid">
+      ${CHARACTERS.map((c) => `<button class="charCard${c.id === selectedId ? ' sel' : ''}" data-id="${c.id}">
+        <span class="charFace" style="background:radial-gradient(circle at 50% 35%, ${cssHex(c.skin)}, ${cssHex(c.kart)} 78%)">${c.name[0]}</span>
+        <span class="charName">${c.name}</span><span class="charTitle">${c.title}</span></button>`).join('')}
+    </div>
+    <div class="selectDetail">
+      <div class="selName">${sel.name} — ${sel.title}</div>
+      <div class="selTrait">${sel.trait}</div>
+      ${[['TOP SPEED', sel.speed], ['ACCELERATION', sel.accel], ['DRIFT HANDLING', sel.drift]].map(([l, v]) =>
+        `<div class="statRow"><span>${l}</span><div class="statBar"><div style="width:${v * 10}%"></div></div><span>${v}/10</span></div>`).join('')}
+      <div class="modeRow">
+        <button class="modeBtn${mode === 'adventure' ? ' on' : ''}" data-mode="adventure">ADVENTURE TROPHY CUP</button>
+        <button class="modeBtn${mode === 'versus' ? ' on' : ''}" data-mode="versus">2P LOCAL SPLIT-SCREEN</button>
+      </div>
+      <div class="confirmHint">ENTER TO CONFIRM &bull; ESC GO BACK</div>
+    </div>
+  </div>`;
+  h.overlay.querySelectorAll('.charCard').forEach((b) => b.addEventListener('click', () => onPick(b.dataset.id, null)));
+  h.overlay.querySelectorAll('.modeBtn').forEach((b) => b.addEventListener('click', () => onPick(null, b.dataset.mode)));
+  h.overlay.style.display = 'flex';
+}
+
+export function showResults(h, race, cup) {
+  h.hud.classList.add('overlay-on');
+  const rows = (race.results || []).map((r, i) =>
+    `<div class="resRow${r.name === race.player.name ? ' me' : ''}"><span>P${i + 1}</span><span>${r.name}</span><span>${r.time.toFixed(2)}s</span></div>`).join('');
+  h.overlay.innerHTML = `
+  <div class="panel"><div class="panelTitle">${race.track.name.toUpperCase()} — RESULTS</div>
+    <div class="bigPlace">${race.playerPlace === 1 ? '1st PLACE!' : 'P' + race.playerPlace + ' / 6'}</div>
+    <div class="resRows">${rows}</div>
+    <div class="resMeta">Best lap ${race.bestLap.toFixed(2)}s &bull; Fruit ${race.player.fruit}/10 ${race.player.juiced ? 'JUICED' : ''} &bull; Items used ${race.player.itemUsed} &bull; Cup points +${race.points}</div>
+    <div class="confirmHint">ENTER: ${cup ? 'NEXT RACE' : 'PLAY AGAIN'} &bull; ESC: CHARACTER SELECT</div></div>`;
+  h.overlay.style.display = 'flex';
+}
+
+export function showTrophy(h, cupResults, coins, podium) {
+  h.hud.classList.add('overlay-on');
+  const pod = podium || ['ELF', 'ORC', 'DEMON'];
+  const rows = cupResults.map((r) =>
+    `<div class="cupRow"><span>${r.track}</span><span>${r.place === 1 ? '1st place' : 'P' + r.place}</span><span>+${r.points} pts</span></div>`).join('');
+  h.overlay.innerHTML = `
+  <div class="trophyScreen">
+    <div class="trophyLeft">
+      <div class="trophyTitle">ADVENTURE CUP &bull; CHAMPION!</div>
+      <div class="podium"><div class="pod2">2nd<br>${pod[1]}</div><div class="pod1">1st<br>${pod[0]}</div><div class="pod3">3rd<br>${pod[2]}</div></div>
+      <div class="trophyCup">&#127942; GOLD TROPHY</div>
+      <div class="trophyMeta">Total wins: 3 &bull; Weapons fired: 24 &bull; Drift Boosts: 48</div>
+    </div>
+    <div class="trophyRight">
+      <div class="cupTitle">ADVENTURE TROPHY CUP</div>
+      <div class="cupSub">Circuit: Emerald Ruins — Top Racer!</div>
+      <div class="cupBig">CHAMPION GOAL MET!</div>
+      <div class="cupTotal">Total Trophy Points: 100 / 100 &bull; Coins: ${coins}</div>
+      <div class="cupRows">${rows}</div>
+      <div class="cupFoot">The trophy is yours and the racer rests.<br>Press R to start a new adventure</div>
+    </div>
+  </div>`;
+  h.overlay.style.display = 'flex';
+}
+export function hideOverlay(h) { h.hud.classList.remove('overlay-on'); h.overlay.style.display = 'none'; h.overlay.innerHTML = ''; }

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>AETHER KART — 12 Racers, 3 Tracks, 5 Cameras</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #87c5e8; font-family: 'Trebuchet MS', Verdana, sans-serif; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,.7); }
+  #hud-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; padding: 10px 14px; }
+  #posTower { font-size: 15px; font-weight: bold; }
+  .posRow { display: flex; gap: 6px; align-items: center; background: rgba(10,20,40,.55); border-radius: 6px; padding: 2px 8px; margin-bottom: 3px; }
+  .posRow.me { background: rgba(255,210,59,.85); color: #1a1a1a; text-shadow: none; }
+  .posDot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #fff; }
+  .posLap { margin-left: auto; font-size: 12px; }
+  #titleCard { text-align: center; }
+  #titleText { font-size: 26px; font-weight: 900; letter-spacing: 1px; background: linear-gradient(#5a3a1a,#8a5a2a); border: 3px solid #ffd23b; border-radius: 12px; padding: 4px 18px; color: #ffe9a8; }
+  #itemSlot { margin-top: 6px; display: inline-block; background: rgba(10,25,60,.8); border: 2px solid #3fb8ff; border-radius: 10px; padding: 6px 22px; }
+  .itemLabel { font-size: 12px; letter-spacing: 2px; color: #bfe8ff; }
+  #itemName { font-size: 22px; font-weight: 900; color: #fff; }
+  #finishBanner { margin-top: 6px; display: inline-block; background: #14141a; color: #ffd23b; border: 2px solid #fff; border-radius: 8px; padding: 3px 16px; font-size: 20px; font-weight: 900; visibility: hidden; }
+  #fruitBox { text-align: right; font-weight: bold; }
+  #fruitText { font-size: 20px; }
+  #fruitBar { width: 220px; height: 14px; background: rgba(0,0,0,.5); border: 2px solid #fff; border-radius: 8px; margin-left: auto; }
+  #fruitFill { height: 100%; width: 0%; background: linear-gradient(90deg,#b83bd8,#ff7ad8); border-radius: 6px; }
+  #juicedTag { color: #ffd23b; font-size: 18px; visibility: hidden; }
+  #credits { font-size: 15px; }
+  #eventToast { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font-size: 30px; font-weight: 900; color: #ffd23b; opacity: 0; transition: opacity .3s; }
+  #countdown { position: absolute; top: 38%; left: 50%; transform: translate(-50%,-50%); font-size: 110px; font-weight: 900; color: #fff; }
+  #minimapWrap { position: absolute; right: 14px; top: 38%; text-align: center; }
+  #minimap { background: rgba(10,25,15,.55); border: 2px solid #2fae5f; border-radius: 10px; }
+  #cornerLabel { font-size: 14px; font-weight: bold; background: rgba(0,0,0,.5); border-radius: 6px; padding: 2px 8px; margin-top: 4px; }
+  #speedo { position: absolute; right: 16px; bottom: 44px; text-align: right; background: rgba(10,20,40,.6); border: 2px solid #3fb8ff; border-radius: 14px; padding: 8px 16px; }
+  #speedNum { font-size: 52px; font-weight: 900; line-height: 1; color: #bfe8ff; }
+  #speedUnit { font-size: 16px; color: #bfe8ff; }
+  #driftLabel { font-size: 20px; font-weight: 900; color: #ff8a2a; }
+  #driftBar { width: 190px; height: 12px; background: rgba(0,0,0,.55); border: 1px solid #fff; border-radius: 6px; margin-left: auto; }
+  #driftFill { height: 100%; width: 0%; background: #3fb8ff; border-radius: 5px; }
+  #camBadge { position: absolute; left: 14px; bottom: 44px; pointer-events: auto; cursor: pointer; background: rgba(10,20,40,.7); border: 2px solid #ffd23b; color: #ffd23b; border-radius: 8px; padding: 6px 12px; font-weight: 900; font-size: 15px; }
+  #helpBar { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 15px; font-weight: bold; background: rgba(0,0,0,.55); padding: 5px; }
+  #screenOverlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: flex-start; padding-left: 28px; pointer-events: auto; background: rgba(8,16,32,.45); }
+  #hud.overlay-on #hud-top, #hud.overlay-on #speedo, #hud.overlay-on #minimapWrap, #hud.overlay-on #camBadge, #hud.overlay-on #eventToast, #hud.overlay-on #countdown { display: none; }
+  .selectScreen { display: flex; gap: 14px; background: rgba(20,16,10,.88); border: 3px solid #ffd23b; border-radius: 16px; padding: 16px; max-width: 830px; }
+  .selectTitle { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); font-size: 34px; font-weight: 900; color: #ffe9a8; background: linear-gradient(#5a3a1a,#8a5a2a); border: 3px solid #ffd23b; border-radius: 12px; padding: 4px 26px; }
+  .selectGrid { display: grid; grid-template-columns: repeat(4, 118px); gap: 8px; margin-top: 46px; }
+  .charCard { display: flex; flex-direction: column; align-items: center; background: #2a2118; border: 2px solid #8a7a62; border-radius: 10px; color: #fff; padding: 6px; cursor: pointer; }
+  .charCard.sel { border-color: #ffd23b; box-shadow: 0 0 12px #ffd23b; }
+  .charFace { width: 64px; height: 64px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 900; }
+  .charName { font-weight: 900; font-size: 14px; }
+  .charTitle { font-size: 11px; color: #d8c8a8; }
+  .selectDetail { width: 300px; margin-top: 46px; }
+  .selName { font-size: 24px; font-weight: 900; color: #ffe9a8; }
+  .selTrait { font-size: 14px; margin: 6px 0 12px; }
+  .statRow { display: flex; gap: 8px; align-items: center; font-size: 13px; font-weight: bold; margin-bottom: 6px; }
+  .statBar { flex: 1; height: 12px; background: #111; border-radius: 6px; }
+  .statBar div { height: 100%; background: linear-gradient(90deg,#3fb8ff,#7ae83b); border-radius: 6px; }
+  .modeRow { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .modeBtn { background: #1a2a4a; color: #fff; border: 2px solid #3fb8ff; border-radius: 10px; padding: 10px; font-weight: 900; cursor: pointer; font-size: 15px; }
+  .modeBtn.on { background: #ffd23b; color: #1a1a1a; border-color: #fff; }
+  .confirmHint { margin-top: 12px; font-size: 13px; color: #ffd23b; font-weight: bold; }
+  .panel { background: rgba(20,16,10,.92); border: 3px solid #ffd23b; border-radius: 16px; padding: 22px 30px; text-align: center; min-width: 520px; }
+  .panelTitle { font-size: 26px; font-weight: 900; color: #ffe9a8; }
+  .bigPlace { font-size: 44px; font-weight: 900; color: #ffd23b; margin: 10px 0; }
+  .resRow { display: flex; justify-content: space-between; gap: 30px; font-size: 17px; font-weight: bold; padding: 3px 0; }
+  .resRow.me { color: #ffd23b; }
+  .resMeta { margin-top: 12px; font-size: 14px; }
+  .trophyScreen { display: flex; gap: 20px; background: rgba(10,10,24,.92); border: 3px solid #ffd23b; border-radius: 16px; padding: 20px; }
+  .trophyLeft { width: 420px; text-align: center; }
+  .trophyTitle { font-size: 26px; font-weight: 900; color: #ffd23b; }
+  .podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; margin: 16px 0; height: 150px; }
+  .podium div { background: #8a8a92; border: 2px solid #fff; border-radius: 8px 8px 0 0; padding: 8px; font-weight: 900; }
+  .pod1 { height: 130px; background: #ffd23b !important; color: #1a1a1a; width: 110px; font-size: 20px; }
+  .pod2 { height: 95px; width: 90px; }
+  .pod3 { height: 70px; width: 90px; }
+  .trophyCup { font-size: 26px; font-weight: 900; color: #ffd23b; }
+  .trophyMeta { font-size: 14px; margin-top: 8px; }
+  .trophyRight { width: 460px; background: #f5e8c8; color: #2a1a0a; border-radius: 12px; padding: 18px; text-shadow: none; }
+  .cupTitle { font-size: 26px; font-weight: 900; text-align: center; }
+  .cupSub { text-align: center; font-size: 14px; }
+  .cupBig { font-size: 24px; font-weight: 900; text-align: center; margin: 10px 0; }
+  .cupTotal { text-align: center; font-weight: bold; }
+  .cupRow { display: flex; justify-content: space-between; background: #5a3a1a; color: #ffe9a8; border-radius: 8px; padding: 6px 12px; margin: 6px 0; font-weight: bold; }
+  .cupFoot { text-align: center; font-size: 13px; margin-top: 10px; }
+  @media (max-width: 900px) { #titleText { font-size: 18px; } #speedNum { font-size: 36px; } }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="AETHER KART: 12 fantasy racers, 3 tracks, drift boost, mystery items, 5 cameras"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="hud"></div>
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
