@@ -9,10 +9,10 @@ import { createRace, stepRace, autopilotInput } from './6a-raceEngine.js';
 import { startAdventureRace, advanceCup } from './9-modes.js';
 
 export const SHOT_LIST = [
-  { name: 'cover', file: SHOT_NAMES.cover, desc: 'Home-straight drift, LAP 2/3, P3 (2 AI ahead), fruit 10/10 JUICED, Star-Missile armed, TURBO II, finish arch ahead' },
-  { name: 'select', file: SHOT_NAMES.select, desc: 'Character select: 12 racers, mode choice, 3D kart preview' },
-  { name: 'finish', file: SHOT_NAMES.finish, desc: 'Star-Missile hits the leader under the FINISH LINE arch, LAP 3/3, Magma Foundry, P5' },
-  { name: 'trophy', file: SHOT_NAMES.trophy, desc: 'Adventure Cup champion: podium recap 100/100, 663 coins, 3 circuits, real cup stats (45 items, 15 drift boosts)' },
+  { name: 'cover', file: SHOT_NAMES.cover, desc: 'Sunset Esses drift, LAP 2/3, P6 (all 5 AI ahead in a tight pack), fruit 10/10 JUICED, Star-Missile armed, TURBO II, fruit line + mystery crate ahead, windmill in the distance' },
+  { name: 'select', file: SHOT_NAMES.select, desc: 'Character select: 12 illustrated face portraits, mode choice, full kart + standing driver on the gold podium' },
+  { name: 'finish', file: SHOT_NAMES.finish, desc: 'Star-Missile hits the leader under the FINISH LINE arch, LAP 3/3, Magma Foundry, P5 — big fireball + frozen missile at impact' },
+  { name: 'trophy', file: SHOT_NAMES.trophy, desc: 'Adventure Cup champion: 3D podium with the top 3 drivers + gold trophy, fireworks + confetti under a dusk sky, recap panel 100/100, 663 coins, real cup stats (45 items, 15 drift boosts)' },
 ];
 
 // Tick a race with the autopilot until `stop(race)` is true (max `maxSteps` fixed steps).
@@ -71,15 +71,17 @@ export function stageShot(name, seed) {
   // runs Magma (lava + orange kerbs read instantly different — Red Team #12).
   const race = createRace(name === 'finish' ? TRACKS[1] : TRACKS[0], elf, aiCharsFor('elf'), seed, 0);
   if (name === 'cover') {
-    // HOME STRAIGHT cover (P0): LAP 2, all 10 fruit, trailing the pack (P3, 2 AI
-    // ahead in frame), drifting with a charged boost, Star-Missile armed — staged
-    // ON the home straight (s > 0.92 of the lap) so the stone finish arch and the
-    // checkered line sit ahead of the kart in the chase-cam frame.
+    // SUNSET ESSES cover (v2): LAP 2, all 10 fruit, last in the pack (P6, all 5
+    // AI ahead in a tight pack), drifting with a charged boost, Star-Missile
+    // armed — staged in the Esses (s ~ 0.79 of the lap) so a mystery crate
+    // (0.83, real and untaken on lap 2) and the fruit line (0.88) sit ahead of
+    // the kart in the chase-cam frame, with the windmill past the finish arch
+    // in the distance.
     // Phase A: lap 1 fruit run, then lap 2 up to mid-lap with the pack ahead.
     const lapRun = (r) => {
       const inp = autopilotInput(r, 1 / 60);
       if (r.player.lap >= 2) {
-        if (r.place <= 2) { inp.throttle = 0; inp.brake = true; inp.drift = false; inp.useItem = false; }
+        if (r.place <= 4) { inp.throttle = 0; inp.brake = true; inp.drift = false; inp.useItem = false; }
         else if (r.player.item && r.player.item !== 'star-missile') inp.useItem = true;
         else inp.useItem = false;
       } else {
@@ -92,29 +94,35 @@ export function stageShot(name, seed) {
       }
       return inp;
     };
-    let steps = tickUntil(race, (r) => r.player.lap >= 2 && r.player.fruit >= 10 && r.place >= 3 && r.player.s > r.arc.length * 0.15, 60 * 300, lapRun);
-    // Phase B: arm the Star-Missile via real crate pickups before the last crate
-    // (0.83 of the lap); fire any other held item to clear the slot.
+    let steps = tickUntil(race, (r) => r.player.lap >= 2 && r.player.fruit >= 10 && r.place >= 5 && r.player.s > r.arc.length * 0.15, 60 * 300, lapRun);
+    // Phase B: arm the Star-Missile via real crate pickups before 0.78 of the
+    // lap; fire any other held item to clear the slot.
     let extra = 0;
-    while (race.player.item !== 'star-missile' && extra < 60 * 90 && race.player.lap <= 2 && race.player.s < race.arc.length * 0.83) {
+    while (race.player.item !== 'star-missile' && extra < 60 * 90 && race.player.lap <= 2 && race.player.s < race.arc.length * 0.78) {
       const inp = lapRun(race);
       inp.useItem = !!race.player.item;
       stepRace(race, inp, 1 / 60); extra++;
     }
-    // Phase C: drive to the home straight, then force a hard drift from 0.86 of
-    // the lap so the frame freezes mid-drift with the arch ~35 m ahead.
-    // Gap management: from mid-lap, brake whenever the player is P1/P2 (fewer
-    // than 2 AI ahead) and pace-match when the leader is <12 m ahead, so two AI
-    // sit ahead at the drift zone; in the drift zone itself NEVER brake —
-    // braking resets the drift charge (the v1 failure: place oscillated P2<->P3
-    // and the charge never passed 0.13 s).
+    // Phase C: drive to the Esses, then force a hard drift from 0.74 of the lap
+    // so the frame freezes mid-drift with the crate ~28 m and the fruit line
+    // ~55 m ahead. Gap management: from mid-lap, brake whenever the player is
+    // P1–P5 (fewer than 5 AI ahead) and pace-match when the leader is <12 m
+    // ahead, so the whole pack sits ahead at the drift zone; at 0.68–0.74 bleed
+    // speed to ~24 m/s (P6: nobody behind, so braking cannot lose a place) so
+    // the player does not rocket past the pack mid-drift — at full speed the
+    // player passed 3 AI in 30 steps because the AI brake for the 0.75 corner.
+    // In the drift zone itself NEVER brake — prolonged braking drops speed
+    // below 6 m/s and cancels the drift (charge resets).
     const homeRun = (r) => {
       const inp = autopilotInput(r, 1 / 60);
       const frac = r.player.s / r.arc.length;
-      if (r.player.lap === 2 && frac > 0.86) {
-        inp.throttle = r.place <= 2 ? 0.6 : 0.75; inp.brake = false;
+      if (r.player.lap === 2 && frac > 0.74) {
+        inp.throttle = 0.6; inp.brake = false;
         inp.steer = 1; inp.drift = true; inp.useItem = false;
-      } else if (r.player.lap === 2 && frac > 0.5 && r.place <= 2) {
+      } else if (r.player.lap === 2 && frac > 0.68) {
+        if (r.place <= 5 || r.player.speed > 24) { inp.throttle = 0; inp.brake = true; inp.drift = false; inp.useItem = false; }
+        else { inp.useItem = false; }
+      } else if (r.player.lap === 2 && frac > 0.5 && r.place <= 5) {
         inp.throttle = 0; inp.brake = true; inp.drift = false; inp.useItem = false;
       } else if (r.player.lap === 2 && frac > 0.5 && gapAheadOf(r) < 12) {
         // Pace-match the leader instead of braking: braking here lets the AI
@@ -123,7 +131,7 @@ export function stageShot(name, seed) {
       } else { inp.useItem = false; }
       return inp;
     };
-    const home = tickUntil(race, (r) => r.player.lap === 2 && r.player.fruit >= 10 && r.place >= 3 && r.player.driftHeld && r.player.driftCharge > 0.9 && r.player.s > r.arc.length * 0.92, 60 * 120, homeRun);
+    const home = tickUntil(race, (r) => r.player.lap === 2 && r.player.fruit >= 10 && r.place >= 5 && r.player.driftHeld && r.player.driftCharge > 0.9 && r.player.s > r.arc.length * 0.78, 60 * 120, homeRun);
     return { kind: 'race', race, steps: steps + extra + home, camera: 'chase' };
   }
   if (name === 'finish') {

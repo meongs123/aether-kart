@@ -15,6 +15,7 @@ import { buildHud, updateHud, updateHudP2, showCharacterSelect, showResults, sho
 import { createCameraController, setCameraMode, cycleCameraMode, updateCamera, cameraModeName, triggerCameraShake } from './6b-cameraController.js';
 import { stageShot } from './shots.js';
 import { buildKartMesh } from './3-kartBuilder.js';
+import { buildPodiumGroup, applyDuskSky } from './11-visuals.js';
 
 const params = new URLSearchParams(location.search);
 const seed = parseInt(params.get('seed') || String(CONFIG.seed), 10) || CONFIG.seed;
@@ -34,8 +35,9 @@ const camCtrl2 = createCameraController();
 let built = null; // render.js scene for the current race
 let shot = null;
 let previewKart = null;
+let previewFig = null; // standing driver figure beside the showroom kart
 let paused = false; // Esc toggles pause mid-race (README "Esc pause" is real)
-let showroomAngle = 0.6; // kart fully visible right of the panel after the 40 settle renders
+let showroomAngle = 0.45; // kart fully visible right of the panel after the 40 settle renders
 
 function aiCharsFor(playerId) {
   const pool = CHARACTERS.filter((c) => c.id !== playerId);
@@ -46,6 +48,9 @@ function rebuildScene(race, extraRace) {
   // NOTE: no scene.background override here — render.js builds the golden-hour
   // gradient sky; overwriting it with a flat colour killed the sky (P0 fix).
   built = buildScene(race, extraRace);
+  // Shot mode (only when ?shot= is present): render.js keeps fruit/crates
+  // visible on the track for the shot frames; live play hides collected ones.
+  built.shotMode = shotName || null;
 }
 function onSelectPick(charId, mode) {
   if (charId) { state.selectedChar = charId; rebuildPreviewKart(); }
@@ -63,18 +68,27 @@ function enterSelect() {
 function rebuildPreviewKart() {
   if (!built) return;
   if (previewKart) built.scene.remove(previewKart.group);
+  if (previewFig) built.scene.remove(previewFig);
   previewKart = buildKartMesh(characterById(state.selectedChar));
-  previewKart.group.scale.set(1.7, 1.7, 1.7); // showroom kart reads big
-  previewKart.group.position.set(0, 0.5, 6);
+  previewKart.group.scale.set(0.9, 0.9, 0.9); // showroom kart fits the frame whole
+  previewKart.group.position.set(2.5, 0.5, 6);
   previewKart.group.rotation.y = 0.6;
   built.scene.add(previewKart.group);
+  // Standing driver figure beside the kart (like the reference showroom):
+  // the seated driver's group, cloned and stood on the podium, front-left
+  // of the kart so both read whole in the free right third of the screen.
+  previewFig = previewKart.driver.clone();
+  previewFig.scale.set(1.25, 1.25, 1.25);
+  previewFig.position.set(0.9, 0.5, 7.6);
+  previewFig.rotation.y = 1.1;
+  built.scene.add(previewFig);
   if (!built.scene.userData.podium) {
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.5, 24),
       new THREE.MeshPhongMaterial({ color: 0xffd23b, shininess: 100 }));
-    disc.position.set(0, 0.25, 6); disc.receiveShadow = true;
+    disc.position.set(2.5, 0.25, 6); disc.receiveShadow = true;
     const rim = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.14, 8, 32),
       new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 120 }));
-    rim.rotation.x = Math.PI / 2; rim.position.set(0, 0.52, 6);
+    rim.rotation.x = Math.PI / 2; rim.position.set(2.5, 0.52, 6);
     built.scene.add(disc); built.scene.add(rim);
     built.scene.userData.podium = true;
   }
@@ -176,13 +190,25 @@ function render(dt) {
   const race = state.race;
   const time = race.time;
   syncScene(built, race, time, dt, state.mode === 'versus' ? state.versusRace : null);
+  if (state.screen === 'trophy' && state.podiumCam) {
+    // Trophy shot: dedicated camera framing the 3D podium (left of frame, the
+    // recap panel covers the right); the start-line karts are hidden.
+    const pc = state.podiumCam;
+    camera.position.set(pc.x, pc.y, pc.z);
+    camera.lookAt(pc.lx, pc.ly, pc.lz);
+    camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
+    renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+    renderer.render(built.scene, camera);
+    return;
+  }
   if (state.screen === 'select' && previewKart) {
     // Showroom: slow orbit around the selected kart on its golden podium.
-    // Aim left of the kart so it sits in the free right third of the screen.
-    showroomAngle += dt * 0.35;
+    // Aim well left of the kart so kart + standing driver sit in the free
+    // right third of the screen, fully inside the frame.
+    showroomAngle += dt * 0.15;
     const a = showroomAngle;
-    camera.position.set(7.5 * Math.sin(a), 3.6, 6 + 7.5 * Math.cos(a));
-    camera.lookAt(-6.5, 1.0, 6);
+    camera.position.set(9.5 * Math.sin(a), 4.2, 6 + 9.5 * Math.cos(a));
+    camera.lookAt(-7.5, 1.1, 6);
     camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
     renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     renderer.render(built.scene, camera);
@@ -232,6 +258,29 @@ function stageAndSignal() {
     const race = startAdventureRace(state, characterById('elf'), aiCharsFor('elf'));
     state.screen = 'trophy';
     rebuildScene(race);
+    // 3D podium beside the start line: top-3 drivers standing on stone tiers
+    // with the gold trophy, fireworks + confetti, under a dusk sky. The podium
+    // sits 20 m off the track so the camera stands on grass, not on the kerbs;
+    // the camera looks 3 m track-side of the podium centre so the whole podium
+    // lands left of the recap panel.
+    const startPose = race.arc.poseAt(6, 0);
+    const px = startPose.x + startPose.nx * 20 + startPose.tx * 10;
+    const pz = startPose.z + startPose.nz * 20 + startPose.tz * 10;
+    const podiumChars = shot.podium.map((n) => characterById(String(n).toLowerCase()));
+    const podiumGroup = buildPodiumGroup(podiumChars, seed);
+    podiumGroup.position.set(px, 0, pz);
+    const camX = px - startPose.nx * 18 - startPose.tx * 4;
+    const camZ = pz - startPose.nz * 18 - startPose.tz * 4;
+    podiumGroup.rotation.y = Math.atan2(camX - px, camZ - pz);
+    built.scene.add(podiumGroup);
+    applyDuskSky(built.scene);
+    // Dusk clouds are dark silhouettes, not white daytime puffs (they read as
+    // scratch lines across a dark sky).
+    (built.scene.userData.clouds || []).forEach((c) => c.traverse((o) => {
+      if (o.material) { o.material.color.setHex(0x2a2a4a); o.material.opacity = 0.55; }
+    }));
+    built.karts.forEach((k) => { k.group.visible = false; });
+    state.podiumCam = { x: camX, y: 5.5, z: camZ, lx: px - startPose.nx * 1, ly: 2.2, lz: pz - startPose.nz * 1 };
     showTrophy(hud, shot.cup, shot.coins, shot.podium);
   } else {
     state.race = shot.race; state.screen = 'race';

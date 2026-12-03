@@ -4,6 +4,15 @@
 import { CHARACTERS, cssHex } from './2-characters.js';
 import { CAMERA_MODES } from './6b-cameraController.js';
 import { cornerNameAt } from './1-trackData.js';
+import { bakePortrait } from './11-visuals.js';
+
+// Portraits are baked once per page load (deterministic Canvas 2D — same bytes
+// every run) and cached; the select cards show the illustration, never a letter.
+const portraitCache = new Map();
+function portraitFor(c) {
+  if (!portraitCache.has(c.id)) portraitCache.set(c.id, bakePortrait(c));
+  return portraitCache.get(c.id);
+}
 
 export function buildHud(root) {
   root.innerHTML = `
@@ -16,6 +25,7 @@ export function buildHud(root) {
       <div id="juicedTag">+ JUICED +</div><div id="credits">CREDITS 03</div></div>
   </div>
   <div id="eventToast"></div>
+  <div id="speedLines"></div>
   <div id="countdown"></div>
   <div id="minimapWrap"><canvas id="minimap" width="220" height="170"></canvas><div id="cornerLabel"></div></div>
   <div id="speedo"><div id="speedNum">0</div><div id="speedUnit">KM/H</div>
@@ -33,6 +43,7 @@ export function buildHud(root) {
     fruitFill: root.querySelector('#fruitFill'),
     juicedTag: root.querySelector('#juicedTag'),
     eventToast: root.querySelector('#eventToast'),
+    speedLines: root.querySelector('#speedLines'),
     countdown: root.querySelector('#countdown'),
     minimap: root.querySelector('#minimap'),
     cornerLabel: root.querySelector('#cornerLabel'),
@@ -69,6 +80,9 @@ export function updateHud(h, race, cameraName, lookBack) {
   h.driftFill.style.width = Math.round(charge * 100) + '%';
   h.driftFill.style.background = p.driftCharge >= 1.5 || p.boostTime > 0 ? '#ffd23b' : p.driftCharge >= 0.7 ? '#ff8a2a' : '#3fb8ff';
   h.camBadge.textContent = (lookBack ? 'LOOK-BACK' : cameraName) + '  [C]';
+  // Speed lines at the screen edges while drifting hard or boosting.
+  const fast = (p.driftHeld && p.driftCharge >= 0.7) || p.boostTime > 0;
+  h.speedLines.style.opacity = fast ? (p.boostTime > 0 ? '1' : '0.7') : '0';
   // Position tower P1..P6 with lap.
   const sorted = [...race.racers].sort((a, b) => b.progress - a.progress);
   h.posTower.innerHTML = sorted.map((r, i) => {
@@ -100,13 +114,14 @@ export function updateHud(h, race, cameraName, lookBack) {
 
 export function showCharacterSelect(h, selectedId, mode, onPick) {
   h.hud.classList.add('overlay-on');
+  h.overlay.style.background = '';
   const sel = CHARACTERS.find((c) => c.id === selectedId);
   h.overlay.innerHTML = `
   <div class="selectScreen">
     <div class="selectTitle">CHARACTER SELECT</div>
     <div class="selectGrid">
       ${CHARACTERS.map((c) => `<button class="charCard${c.id === selectedId ? ' sel' : ''}" data-id="${c.id}">
-        <span class="charFace" style="background:radial-gradient(circle at 50% 35%, ${cssHex(c.skin)}, ${cssHex(c.kart)} 78%)">${c.name[0]}</span>
+        <span class="charFace"><img src="${portraitFor(c)}" alt="${c.name} portrait"></span>
         <span class="charName">${c.name}</span><span class="charTitle">${c.title}</span></button>`).join('')}
     </div>
     <div class="selectDetail">
@@ -128,6 +143,7 @@ export function showCharacterSelect(h, selectedId, mode, onPick) {
 
 export function showResults(h, race, cup) {
   h.hud.classList.add('overlay-on');
+  h.overlay.style.background = '';
   const rows = (race.results || []).map((r, i) =>
     `<div class="resRow${r.name === race.player.name ? ' me' : ''}"><span>P${i + 1}</span><span>${r.name}</span><span>${r.time.toFixed(2)}s</span></div>`).join('');
   h.overlay.innerHTML = `
@@ -149,13 +165,17 @@ export function showTrophy(h, cupResults, coins, podium) {
   const drifts = cupResults.reduce((s, r) => s + (r.driftBoosts || 0), 0);
   const rows = cupResults.map((r) =>
     `<div class="cupRow"><span>${r.track}</span><span>${r.place === 1 ? '1st place' : 'P' + r.place}</span><span>+${r.points} pts</span></div>`).join('');
+  // The podium itself is 3D (buildPodiumGroup, rendered behind this overlay);
+  // the left column is only a small caption block so the 3D winners, trophy,
+  // fireworks and confetti stay visible. The recap panel stays clean on the right.
+  h.overlay.style.background = 'transparent';
   h.overlay.innerHTML = `
-  <div class="trophyScreen">
+  <div class="trophyScreen trophy3d">
     <div class="trophyLeft">
       <div class="trophyTitle">ADVENTURE CUP &bull; CHAMPION!</div>
-      <div class="podium"><div class="pod2">2nd<br>${pod[1]}</div><div class="pod1">1st<br>${pod[0]}</div><div class="pod3">3rd<br>${pod[2]}</div></div>
-      <div class="trophyCup">GOLD TROPHY</div>
+      <div class="trophyCup">GOLD TROPHY — ${pod[0]} WINS!</div>
       <div class="trophyMeta">Total wins: ${wins} &bull; Items used: ${items} &bull; Drift Boosts: ${drifts}</div>
+      <div class="trophyHint">Press R to start a new adventure</div>
     </div>
     <div class="trophyRight">
       <div class="cupTitle">ADVENTURE TROPHY CUP</div>
@@ -168,4 +188,4 @@ export function showTrophy(h, cupResults, coins, podium) {
   </div>`;
   h.overlay.style.display = 'flex';
 }
-export function hideOverlay(h) { h.hud.classList.remove('overlay-on'); h.overlay.style.display = 'none'; h.overlay.innerHTML = ''; }
+export function hideOverlay(h) { h.hud.classList.remove('overlay-on'); h.overlay.style.display = 'none'; h.overlay.style.background = ''; h.overlay.innerHTML = ''; }

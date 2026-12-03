@@ -29,6 +29,10 @@
   #juicedTag { color: #ffd23b; font-size: 18px; visibility: hidden; }
   #credits { font-size: 15px; }
   #eventToast { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font-size: 30px; font-weight: 900; color: #ffd23b; opacity: 0; transition: opacity .3s; }
+  #speedLines { position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: repeating-linear-gradient(100deg, transparent 0 46px, rgba(255,255,255,.55) 46px 49px, transparent 49px 120px);
+    -webkit-mask-image: linear-gradient(90deg, #000 0 14%, transparent 14% 86%, #000 86% 100%);
+    mask-image: linear-gradient(90deg, #000 0 14%, transparent 14% 86%, #000 86% 100%); }
   #countdown { position: absolute; top: 38%; left: 50%; transform: translate(-50%,-50%); font-size: 110px; font-weight: 900; color: #fff; }
   #minimapWrap { position: absolute; right: 14px; top: 38%; text-align: center; }
   #minimap { background: rgba(10,25,15,.55); border: 2px solid #2fae5f; border-radius: 10px; }
@@ -43,13 +47,14 @@
   #p2box { position: absolute; left: calc(50% + 14px); bottom: 44px; background: rgba(120,20,20,.7); border: 2px solid #ff5a3b; color: #fff; border-radius: 8px; padding: 6px 12px; font-weight: 900; font-size: 15px; }
   #helpBar { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 15px; font-weight: bold; background: rgba(0,0,0,.55); padding: 5px; }
   #screenOverlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: flex-start; padding-left: 28px; pointer-events: auto; background: rgba(8,16,32,.45); }
-  #hud.overlay-on #hud-top, #hud.overlay-on #speedo, #hud.overlay-on #minimapWrap, #hud.overlay-on #camBadge, #hud.overlay-on #eventToast, #hud.overlay-on #countdown { display: none; }
+  #hud.overlay-on #hud-top, #hud.overlay-on #speedo, #hud.overlay-on #minimapWrap, #hud.overlay-on #camBadge, #hud.overlay-on #eventToast, #hud.overlay-on #speedLines, #hud.overlay-on #countdown { display: none; }
   .selectScreen { display: flex; gap: 14px; background: rgba(20,16,10,.88); border: 3px solid #ffd23b; border-radius: 16px; padding: 16px; max-width: 830px; }
   .selectTitle { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); font-size: 34px; font-weight: 900; color: #ffe9a8; background: linear-gradient(#5a3a1a,#8a5a2a); border: 3px solid #ffd23b; border-radius: 12px; padding: 4px 26px; }
   .selectGrid { display: grid; grid-template-columns: repeat(4, 118px); gap: 8px; margin-top: 46px; }
   .charCard { display: flex; flex-direction: column; align-items: center; background: #2a2118; border: 2px solid #8a7a62; border-radius: 10px; color: #fff; padding: 6px; cursor: pointer; }
   .charCard.sel { border-color: #ffd23b; box-shadow: 0 0 12px #ffd23b; }
-  .charFace { width: 64px; height: 64px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 900; }
+  .charFace { width: 64px; height: 64px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 900; overflow: hidden; }
+  .charFace img { width: 64px; height: 64px; display: block; }
   .charName { font-weight: 900; font-size: 14px; }
   .charTitle { font-size: 11px; color: #d8c8a8; }
   .selectDetail { width: 300px; margin-top: 46px; }
@@ -69,6 +74,9 @@
   .resRow.me { color: #ffd23b; }
   .resMeta { margin-top: 12px; font-size: 14px; }
   .trophyScreen { display: flex; gap: 20px; background: rgba(10,10,24,.92); border: 3px solid #ffd23b; border-radius: 16px; padding: 20px; }
+  .trophyScreen.trophy3d { position: relative; background: transparent; border: none; width: calc(100% - 40px); justify-content: flex-end; padding: 0; }
+  .trophy3d .trophyLeft { position: absolute; left: 0; top: 18px; width: 430px; background: rgba(10,10,24,.62); border: 2px solid #ffd23b; border-radius: 14px; padding: 14px; }
+  .trophyHint { font-size: 13px; color: #ffd23b; font-weight: bold; margin-top: 8px; }
   .trophyLeft { width: 420px; text-align: center; }
   .trophyTitle { font-size: 26px; font-weight: 900; color: #ffd23b; }
   .podium { display: flex; align-items: flex-end; justify-content: center; gap: 8px; margin: 16px 0; height: 150px; }

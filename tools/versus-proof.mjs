@@ -40,18 +40,24 @@ await page.waitForTimeout(20000); // countdown (3.6 s game-time) at ~2.7 fps
 await page.keyboard.down('w');
 await page.keyboard.down('ArrowUp');
 await page.waitForTimeout(20000); // ~5 s game-time of driving for both karts
-const p2box = await page.evaluate(() => {
+// Freeze the game (Esc = pause) BEFORE the screenshot, then read the P2 HUD:
+// without the freeze the JSON and the PNG always disagree, because the live
+// game keeps accelerating during the ~2 s the screenshot itself takes
+// (JSON 61 vs PNG 94 in v1; JSON 39 vs PNG 5 in v2). The PNG shows the
+// PAUSED banner — that is the freeze, not a defect.
+await page.keyboard.press('Escape');
+await page.waitForTimeout(800);
+await page.screenshot({ path: join(root, 'tools', 'versus-proof.png'), type: 'png' });
+// Read the P2 HUD AFTER the screenshot, so the JSON describes the PNG frame
+// itself.
+const p2boxAfter = await page.evaluate(() => {
   const el = document.getElementById('p2box');
   return el ? { text: el.textContent, display: el.style.display } : null;
 });
-const state = await page.evaluate(() => ({
-  p1s: window.__dbg ? null : null,
-}));
-await page.screenshot({ path: join(root, 'tools', 'versus-proof.png'), type: 'png' });
 await page.keyboard.up('w');
 await page.keyboard.up('ArrowUp');
-console.log('versus-proof: p2box=' + JSON.stringify(p2box) + ' consoleErrors=' + errors.length + (errors.length ? ' ' + errors.join(' | ') : ''));
-writeFileSync(join(root, 'tools', 'versus-proof.json'), JSON.stringify({ p2box, errors }, null, 2));
+console.log('versus-proof: p2box=' + JSON.stringify(p2boxAfter) + ' consoleErrors=' + errors.length + (errors.length ? ' ' + errors.join(' | ') : ''));
+writeFileSync(join(root, 'tools', 'versus-proof.json'), JSON.stringify({ p2box: p2boxAfter, errors }, null, 2));
 await browser.close();
 server.close();
 process.exit(errors.length ? 1 : 0);

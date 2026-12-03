@@ -186,18 +186,23 @@ export function buildTrackMesh(arc, track) {
 export function buildEnvironment(scene, arc, track, rng) {
   const ground = new THREE.Mesh(new THREE.CircleGeometry(260, 40), mat(track.ground));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; ground.receiveShadow = true; scene.add(ground);
-  // Trees: trunk + 3 layered foliage spheres, scattered outside the road.
-  for (let i = 0; i < 90; i++) {
-    const a = rng() * Math.PI * 2, r = 30 + rng() * 170;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    const near = arc.pointAt(0);
+  // Trees: tapered trunk + 5 layered foliage blobs (dark under-canopy, mid greens,
+  // pale sunlit crown) + a bush at the base — lush, never a bare lollipop.
+  // Keep trees off the road: a canopy beside the racing line blocks the frame.
+  const roadPts = [];
+  for (let i = 0; i < arc.samples.length; i += 6) roadPts.push(arc.samples[i]);
+  const clearOfRoad = (x, z) => roadPts.every(([rx, rz]) => (x - rx) * (x - rx) + (z - rz) * (z - rz) > 169);
+  for (let i = 0; i < 70; i++) {
+    let x = 0, z = 0, tries = 0;
+    do { const a = rng() * Math.PI * 2, r = 30 + rng() * 170; x = Math.cos(a) * r; z = Math.sin(a) * r; tries++; } while (!clearOfRoad(x, z) && tries < 4);
+    if (!clearOfRoad(x, z)) continue;
+    const s = 0.85 + rng() * 0.5;
     const t = new THREE.Group();
-    t.add(cyl(0.35, 0.5, 3.2, 0x6a4a2a, 0, 1.6, 0));
-    const greens = [0x2f7a3a, 0x3a8a44, 0x2a6a32];
-    t.add(sph(2.2, greens[i % 3], 0, 4.2, 0));
-    t.add(sph(1.6, greens[(i + 1) % 3], 1.1, 5.2, 0.4));
-    t.add(sph(1.4, greens[(i + 2) % 3], -1.0, 5.0, -0.3));
-    t.position.set(x, 0, z); scene.add(t);
+    t.add(cyl(0.3, 0.55, 3.4, 0x6a4a2a, 0, 1.7, 0));
+    const g = [0x1f5a2a, 0x2f7a3a, 0x3a8a44, 0x4aa84f, 0x6ab85a];
+    [[0, 4.0, 0, 2.3, 0], [1.2, 5.0, 0.4, 1.7, 1], [-1.1, 4.9, -0.4, 1.6, 2], [0.4, 5.9, -0.3, 1.5, 3], [-0.5, 3.4, 0.5, 1.5, 0]].forEach(([bx, by, bz, br, gi]) => t.add(sph(br, g[gi], bx, by, bz)));
+    t.add(sph(0.9, 0x2f7a3a, 1.4, 0.5, 0.6)); // base bush
+    t.scale.setScalar(s); t.position.set(x, 0, z); scene.add(t);
   }
   // Stone ruins: broken pillars + lintels with ivy-green caps.
   for (let i = 0; i < 14; i++) {
@@ -206,6 +211,8 @@ export function buildEnvironment(scene, arc, track, rng) {
     const h = 3 + rng() * 4;
     scene.add(box(1.4, h, 1.4, 0x9a8a72, pose.x, h / 2, pose.z));
     scene.add(box(1.7, 0.4, 1.7, 0x2f7a3a, pose.x, h + 0.2, pose.z));
+    if (i % 2 === 0) { const l = box(3.4, 0.7, 1.2, 0x8a7a62, pose.x + 1.6, h + 0.6, pose.z); l.rotation.z = 0.12; scene.add(l); }
+    const fb = box(1.2, 0.9, 1.2, 0x9a8a72, pose.x + 2.2, 0.45, pose.z + 1.4); fb.rotation.y = rng() * 1.2; scene.add(fb);
   }
   // Windmill landmark (Emerald) / chimneys (Magma) / spires (Sky).
   const lm = arc.poseAt(arc.length * 0.3, 26);
@@ -294,7 +301,7 @@ export function buildEnvironment(scene, arc, track, rng) {
   light.shadow.camera.top = 120; light.shadow.camera.bottom = -120;
   scene.add(light);
   scene.add(new THREE.AmbientLight(0xbfd8ff, 0.55));
-  scene.add(new THREE.HemisphereLight(0x87c5e8, 0x5da24a, 0.5));
+  scene.add(new THREE.HemisphereLight(0xffd9a0, 0x5da24a, 0.5)); // warm golden-hour sky bounce
 }
 
 // Aether Fruit: glowing purple-pink berry with leaf + stem.
