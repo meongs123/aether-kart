@@ -3,6 +3,7 @@
 // windmill. Visual-only: no physics, no score, no RNG outside the seeded source.
 // Portraits are drawn with plain Canvas 2D (no text) so two runs are byte-identical.
 import { buildKartMesh } from './3-kartBuilder.js';
+import { hasGlbDriver, makeStandingFigure } from './12-charLoader.js';
 import { createSeededRng } from './random.js';
 
 function hex(n) { return '#' + n.toString(16).padStart(6, '0'); }
@@ -157,11 +158,18 @@ export function buildPodiumGroup(podiumChars, seed) {
       new THREE.MeshBasicMaterial({ map: rankPlate(t.plate[0], t.plate[1], t.plate[2]) }));
     plate.position.set(t.x, t.h / 2, 1.3); g.add(plate);
     if (t.ch) {
-      const k = buildKartMesh(t.ch);
-      const fig = k.driver.clone();
-      fig.scale.set(1.35, 1.35, 1.35);
-      fig.position.set(t.x, t.h + 0.22, 0.1);
-      g.add(fig);
+      // Ronde 4 hybrid: GLB slots get a fresh standing instance (winner
+      // cheers, 2nd/3rd idle); procedural slots keep the cloned seated driver.
+      if (hasGlbDriver(t.ch.id)) {
+        const fig = makeStandingFigure(t.ch.id, t.x === 0 ? 'Cheer' : null);
+        if (fig) { fig.group.scale.multiplyScalar(1.35); fig.group.position.set(t.x, t.h + 0.22, 0.1); g.add(fig.group); }
+      } else {
+        const k = buildKartMesh(t.ch);
+        const fig = k.driver.clone();
+        fig.scale.set(1.35, 1.35, 1.35);
+        fig.position.set(t.x, t.h + 0.22, 0.1);
+        g.add(fig);
+      }
     }
   });
   // Gold trophy cup HIGH above the winner's head AND 0.7 m behind them
@@ -249,6 +257,9 @@ export function applyDuskSky(scene) {
   }
   x.globalAlpha = 1;
   scene.background = new THREE.CanvasTexture(cv);
+  // Ronde 4: the golden-hour sky dome (13-lux.js) would hide the dusk
+  // background, so remove it for the trophy shot.
+  if (scene.userData.skyDome) { scene.remove(scene.userData.skyDome); scene.userData.skyDome = null; }
 }
 
 // Distant windmill (tower + roof + 4 blades) for the home-straight sightline.

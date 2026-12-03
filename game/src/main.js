@@ -16,6 +16,7 @@ import { createCameraController, setCameraMode, cycleCameraMode, updateCamera, c
 import { stageShot } from './shots.js';
 import { buildKartMesh } from './3-kartBuilder.js';
 import { buildPodiumGroup, applyDuskSky } from './11-visuals.js';
+import { loadCharacterModels, hasGlbDriver, makeStandingFigure } from './12-charLoader.js';
 import { terrainHeightAt } from './3b-environment.js';
 
 const params = new URLSearchParams(location.search);
@@ -76,13 +77,21 @@ function rebuildPreviewKart() {
   previewKart.group.rotation.y = 0.6;
   built.scene.add(previewKart.group);
   // Standing driver figure beside the kart (like the reference showroom):
-  // the seated driver's group, cloned and stood on the podium, front-left
-  // of the kart so both read whole in the free right third of the screen.
-  previewFig = previewKart.driver.clone();
-  previewFig.scale.set(1.25, 1.25, 1.25);
-  previewFig.position.set(0.9, 0.5, 7.6);
-  previewFig.rotation.y = 1.1;
-  built.scene.add(previewFig);
+  // for GLB slots a fresh standing instance (Idle clip); procedural slots
+  // keep the cloned seated driver, as in v3. (A skinned mesh cannot be
+  // .clone()d — SkeletonUtils is used inside makeStandingFigure.)
+  if (hasGlbDriver(state.selectedChar)) {
+    const fig = makeStandingFigure(state.selectedChar);
+    previewFig = fig ? fig.group : null;
+  } else {
+    previewFig = previewKart.driver.clone();
+    previewFig.scale.set(1.25, 1.25, 1.25);
+  }
+  if (previewFig) {
+    previewFig.position.set(0.9, 0.5, 7.6);
+    previewFig.rotation.y = 1.1;
+    built.scene.add(previewFig);
+  }
   if (!built.scene.userData.podium) {
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.8, 0.5, 24),
       new THREE.MeshPhongMaterial({ color: 0xffd23b, shininess: 100 }));
@@ -313,10 +322,14 @@ function stageAndSignal() {
 }
 
 if (shotName) {
-  // Shot mode: no live loop, stage deterministically and signal.
-  stageAndSignal();
+  // Shot mode: GLB drivers must finish loading BEFORE staging, otherwise the
+  // first capture would show procedural stand-ins. loadCharacterModels is
+  // local-only (no network) and resolves even when a file fails to load.
+  loadCharacterModels().then(() => stageAndSignal());
 } else {
-  enterSelect();
-  createLoop(step, render).start();
-  document.addEventListener('click', () => audio.unlock(), { once: true });
+  loadCharacterModels().then(() => {
+    enterSelect();
+    createLoop(step, render).start();
+    document.addEventListener('click', () => audio.unlock(), { once: true });
+  });
 }

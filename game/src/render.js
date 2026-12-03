@@ -3,14 +3,8 @@
 import { buildKartMesh, buildTrackMesh, buildFruitMesh, buildCrateMesh, buildMissileMesh } from './3-kartBuilder.js';
 import { buildEnvironment, terrainHeightAt } from './3b-environment.js';
 import { buildWindmill } from './11-visuals.js';
+import { buildSkyDome } from './13-lux.js';
 import { createSeededRng } from './random.js';
-
-function mixHex(a, b, t) {
-  const r = Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
-  const g = Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
-  const bl = Math.round((a & 255) * (1 - t) + (b & 255) * t);
-  return '#' + ((r << 16) | (g << 8) | bl).toString(16).padStart(6, '0');
-}
 
 export function createRenderer(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -18,26 +12,21 @@ export function createRenderer(canvas) {
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Ronde 4 luxury (STANDAR §8.3): ACES filmic tone mapping, exposure lifted
+  // to compensate the ACES shoulder so the golden-hour palette stays warm.
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
   return renderer;
 }
 
 export function buildScene(race, extraRace) {
   const scene = new THREE.Scene();
   const track = race.track;
-  // Golden-hour sky (v3c: the old gradient kept pale blue over the top 2/3
-  // and read as noon). The zenith is deepened toward dusk indigo and the
-  // warm gold band starts high, so gold dominates the lower ~2/3 of the sky.
-  const skyCv = document.createElement('canvas'); skyCv.width = 16; skyCv.height = 512;
-  const sctx = skyCv.getContext('2d');
-  const top = parseInt(mixHex(track.sky, 0x2c3a6e, 0.5).slice(1), 16);
-  const grad = sctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, '#' + top.toString(16).padStart(6, '0'));
-  grad.addColorStop(0.16, '#' + top.toString(16).padStart(6, '0'));
-  grad.addColorStop(0.3, mixHex(top, track.skyBottom, 0.45));
-  grad.addColorStop(0.44, '#' + track.skyBottom.toString(16).padStart(6, '0'));
-  grad.addColorStop(1, '#' + track.skyBottom.toString(16).padStart(6, '0'));
-  sctx.fillStyle = grad; sctx.fillRect(0, 0, 16, 512);
-  scene.background = new THREE.CanvasTexture(skyCv);
+  // Ronde 4 luxury sky: GLSL gradient dome (13-lux.js) — indigo zenith,
+  // gold horizon band, sun disc + glow — replaces the v3c canvas gradient.
+  const skyDome = buildSkyDome(track);
+  scene.add(skyDome);
+  scene.userData.skyDome = skyDome;
   scene.fog = new THREE.Fog(track.fog, 120, 320);
   const rng = createSeededRng(race.seed).fork('env-' + track.id);
   scene.add(buildTrackMesh(race.arc, track));
@@ -85,7 +74,7 @@ export function buildScene(race, extraRace) {
   return { scene, fruits, crates, fruitBaseY, crateBaseY, karts, karts2, missiles, missiles2, slimeMeshes, sparks, explosions, srng };
 }
 
-function syncKart(k, state, arc, time) {
+function syncKart(k, state, arc, time, dt) {
   const pose = arc.poseAt(state.s, state.lateral);
   k.group.position.set(pose.x, pose.y, pose.z);
   // v3 BUG FIX (user 13:13 WIB, live drive-test proved it): the kart mesh is
@@ -101,6 +90,10 @@ function syncKart(k, state, arc, time) {
   if (k.wheel) k.wheel.rotation.z = -(state.steer || 0) * 0.55;
   // Boost flame: scale the exhaust glow by boost.
   k.group.scale.y = 1;
+  // Ronde 4 hybrid: advance the seated-driver clip (looped sit idle, or the
+  // alien's clamped sit pose). dt is the fixed step in shot mode, so the
+  // pose sequence is identical on every capture run.
+  if (k.mixer) k.mixer.update(dt);
 }
 
 function syncMissiles(built, race) {
@@ -123,8 +116,8 @@ function syncMissiles(built, race) {
 export function syncScene(built, race, time, dt, extraRace) {
   const { scene, fruits, crates, karts, missiles, slimeMeshes, sparks, explosions } = built;
   built.extraRace = extraRace || null;
-  race.racers.forEach((r, i) => syncKart(karts[i], r, race.arc, time));
-  if (extraRace && built.karts2) extraRace.racers.forEach((r, i) => syncKart(built.karts2[i], r, extraRace.arc, time));
+  race.racers.forEach((r, i) => syncKart(karts[i], r, race.arc, time, dt));
+  if (extraRace && built.karts2) extraRace.racers.forEach((r, i) => syncKart(built.karts2[i], r, extraRace.arc, time, dt));
   // In shot mode the fruit/crates ahead of the player stay visible (reference
   // mockup shows a fruit line + crate ahead while the HUD reads 10/10); live
   // play hides collected ones. Only items AHEAD (within 70 m) are shown — a

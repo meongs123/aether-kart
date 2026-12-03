@@ -2,8 +2,13 @@
 // missiles. Multi-part ROUNDED meshes only — never a bare box/cylinder/cone as a
 // character, vehicle or tree (v3 de-boxing: ellipsoids, tori, curved wings, fenders).
 // Environment (trees/ruins/stands/clouds) lives in 3b-environment.js.
+// Ronde 4 hybrid: drivers for the 5 GLB slots come from 12-charLoader.js
+// (KayKit CC0 + Quaternius Alien); the other 7 keep the procedural driver.
+import { hasGlbDriver, makeSeatedDriver } from './12-charLoader.js';
 function mat(color, opts) {
-  return new THREE.MeshLambertMaterial(Object.assign({ color }, opts || {}));
+  // MeshStandardMaterial (r4 luxury): real roughness/metal response under the
+  // dir + hemi lights, instead of the flat Lambert of v3.
+  return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0.05 }, opts || {}));
 }
 function shade(hex, f) {
   const r = Math.min(255, Math.round(((hex >> 16) & 255) * f));
@@ -116,6 +121,14 @@ export function buildKartMesh(charDef) {
   driver.add(sph(0.05, 0x14141a, -0.11, 1.58, -0.08)); driver.add(sph(0.05, 0x14141a, 0.11, 1.58, -0.08));
   addTrait(driver, charDef);
   g.add(driver);
+  // Ronde 4 hybrid: swap the procedural driver for the GLB model when this
+  // slot has one loaded. Kart/wheels/steering stay procedural; the mixer is
+  // returned so render.js can advance the seated-pose clip. Load failure
+  // falls through to the procedural driver above — the race never breaks.
+  if (hasGlbDriver(charDef.id)) {
+    const glb = makeSeatedDriver(charDef.id);
+    if (glb) { g.remove(driver); g.add(glb.group); return { group: g, wheels, driver: glb.group, wheel, mixer: glb.mixer }; }
+  }
   return { group: g, wheels, driver, wheel };
 }
 
@@ -229,7 +242,7 @@ export function buildTrackMesh(arc, track) {
   // plates every ~5 m read as loose slabs sitting on the grass). Dome profile
   // (5 pts across lat 7.0-7.9, smooth normals) + vertex colours alternate
   // red/white every 2.5 m along the lap — a kerb line, never plates.
-  const kerbMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const kerbMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   const kerbProf = [[0, 0.03], [0.22, 0.14], [0.45, 0.18], [0.68, 0.14], [0.9, 0.03]];
   [-1, 1].forEach((side) => {
     const step = 3, segs = Math.floor(N / step), pos = [], col = [], idx = [];

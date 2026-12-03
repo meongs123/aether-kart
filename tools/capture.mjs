@@ -50,7 +50,10 @@ for (const shot of shots) {
   }
   await page.waitForTimeout(400);
   const outPath = join(root, 'screenshots', shot.file);
-  await page.screenshot({ path: outPath, type: 'jpeg', quality: 82 });
+  // Ronde 4: Standard materials + GLSL sky dome + GLB drivers make the
+  // SwiftShader composite much slower than v3 (the 30 s default timed out
+  // on every shot); 120 s is a tool timeout only, not a game change.
+  await page.screenshot({ path: outPath, type: 'jpeg', quality: 82, timeout: 120000 });
   const info = await page.evaluate(() => window.__shotInfo || null);
   const buf = readFileSync(outPath);
   const sha = createHash('sha256').update(buf).digest('hex');

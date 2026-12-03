@@ -2,7 +2,7 @@
 // varied trees per track, ruins, stands, fences, layered clouds, sun.
 // Visual-only; all randomness comes from the seeded rng passed in (deterministic).
 function mat(color, opts) {
-  return new THREE.MeshLambertMaterial(Object.assign({ color }, opts || {}));
+  return new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.9, metalness: 0.0 }, opts || {}));
 }
 function cyl(rt, rb, h, color, x, y, z, seg) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 12), mat(color));
@@ -132,10 +132,10 @@ export function buildEnvironment(scene, arc, track, rng) {
   }
   groundGeo.computeVertexNormals();
   const ground = new THREE.Mesh(groundGeo,
-    new THREE.MeshLambertMaterial({ map: groundTex }));
+    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 1.0, metalness: 0.0 }));
   ground.position.y = 0; ground.receiveShadow = true; scene.add(ground);
   const barkTex = barkTexture(rng);
-  const barkMat = new THREE.MeshLambertMaterial({ map: barkTex });
+  const barkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 1.0 });
   const leafTex = speckleTexture(rng, '#2f7a3a', ['#1f5a2a', '#4aa84f', '#6ab85a', '#2a6a32'], 6);
   // Trees: 3 variants per track — broadleaf + pine (Emerald), dead ember trees
   // (Magma), pale cloud-trees + crystal spires (Sky). Trunks use the bark
@@ -164,15 +164,16 @@ export function buildEnvironment(scene, arc, track, rng) {
       t.add(sph(0.22, 0xff6a1a, 0.7, 4.4, 0.3, { emissive: 0xff5a1a }));
       t.add(sph(0.16, 0xffd23b, -0.6, 3.9, -0.2, { emissive: 0xff8a2a }));
     } else if (variant === 1) {
-      // Pine: tapered trunk + 4 stacked flattened foliage tiers (speckled).
+      // Pine: ONE smooth lathe silhouette (r4: the old 4 stacked cones had
+      // visible tier seams). Curved profile, speckled leaf texture.
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 3.0, 8), barkMat);
       trunk.position.y = 1.5; trunk.castShadow = true; t.add(trunk);
       const greens = track.id === 'sky' ? [0xd8ecff, 0xc8e4f8, 0xe8f4ff, 0xffffff] : [0x1f5a2a, 0x2f7a3a, 0x3a8a44, 0x4aa84f];
-      [[2.6, 2.9], [2.1, 4.0], [1.6, 5.0], [1.1, 5.9]].forEach(([r, y], k) => {
-        const tier = new THREE.Mesh(new THREE.ConeGeometry(r, 2.2, 10),
-          new THREE.MeshLambertMaterial({ map: leafTex, color: greens[k] }));
-        tier.position.y = y; tier.castShadow = true; t.add(tier);
-      });
+      const prof = [[0.01, 0], [2.6, 0], [2.45, 0.9], [1.9, 1.9], [1.35, 2.9], [0.85, 3.9], [0.4, 4.9], [0.01, 5.6]]
+        .map(([r, y]) => new THREE.Vector2(r, y));
+      const pine = new THREE.Mesh(new THREE.LatheGeometry(prof, 12),
+        new THREE.MeshStandardMaterial({ map: leafTex, color: greens[1], roughness: 0.95 }));
+      pine.position.y = 1.8; pine.castShadow = true; t.add(pine);
     } else if (variant === 2) {
       // Spreading oak (v3c, new 3rd broadleaf variant): short thick trunk
       // splitting into 3 limbs + a wide flat canopy of small clustered
@@ -336,12 +337,12 @@ export function buildEnvironment(scene, arc, track, rng) {
   // Sun: bright disc + directional light with shadows.
   const sun = sph(6, 0xffe9a8, 120, 70, -140, { emissive: 0xffd23b });
   scene.add(sun);
-  const light = new THREE.DirectionalLight(0xfff2d8, 1.15);
+  const light = new THREE.DirectionalLight(0xfff2d8, 0.7);
   light.position.set(90, 120, 40); light.castShadow = true;
   light.shadow.mapSize.set(2048, 2048);
   light.shadow.camera.left = -120; light.shadow.camera.right = 120;
   light.shadow.camera.top = 120; light.shadow.camera.bottom = -120;
   scene.add(light);
-  scene.add(new THREE.AmbientLight(0xbfd8ff, 0.55));
-  scene.add(new THREE.HemisphereLight(0xffd9a0, 0x5da24a, 0.5)); // warm golden-hour sky bounce
+  scene.add(new THREE.AmbientLight(0xbfd8ff, 0.2));
+  scene.add(new THREE.HemisphereLight(0xffd9a0, 0x5da24a, 0.2)); // warm golden-hour sky bounce
 }
