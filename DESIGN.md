@@ -9,18 +9,19 @@ AETHER KART — a 3D kart racer (Three.js r128, vendored, zero-network): 12 fant
 Pembanding: house game #2 (starter — bukan game balap) dan modal entry generik (top-down 2D,
 mobil geometris, oval datar, tanpa posisi, tanpa hasil finis).
 Target "must beat on every axis":
-- [x] Cover (768×480 DAN 300 px): track + kart + LAP 2/3 + 161 KM/H + P3 + Aether Fruit 10/10 JUICED + STAR MISSILE + minimap bentuk lintasan — semua terbaca tanpa zoom.
+- [x] Cover (768×480 DAN 300 px): track + kart + LAP 2/3 + 161 KM/H + P3 + Aether Fruit 10/10 JUICED + STAR MISSILE + minimap bentuk lintasan + finish arch di depan — semua terbaca tanpa zoom.
 - [x] 4 shot, 4 beat berbeda (mid-race drift / character select / weapon finish / trophy podium).
-- [x] Finish line yang berarti: shot 3 = STAR-MISSILE HIT! di LAP 3/3 + banner FINISH LINE; shot 4 = hasil cup (P1–P3, +50/+30/+20, 100/100, 663 coins).
+- [x] Finish line yang berarti: shot 3 = STAR-MISSILE HIT! di LAP 3/3 + banner FINISH LINE + arch batu + garis kotak-kotak di frame (Magma Foundry, P5, gap ~35 m saat hit); shot 1 = arch juga masuk frame di Home Straight; shot 4 = hasil cup (P1–P3, +50/+30/+20, 100/100, 663 coins).
 
 ## Sumbu B — Kriteria 2: depth yang TERLIHAT
 - [x] Aether Fruit 0–10 di HUD, JUICED menyala saat 10/10; JUICED upgrade senjata (missile 58→70 m/s, turbo +34→+44 km/h).
 - [x] Menara posisi P1–P6 selalu di layar; paket rapat: autopilot mission menang P1 dengan selisih tipis (49,0 dtk vs AI ~51 dtk).
-- [x] 12 karakter, stat Speed/Accel/Drift semua berbeda (12 triple unik); 3 lintasan (Emerald Ruins / Magma Foundry / Sky Citadel) dengan palet + landmark berbeda.
+- [x] 12 karakter, stat Speed/Accel/Drift semua berbeda (12 triple unik); 3 lintasan (Emerald Ruins / Magma Foundry / Sky Citadel) dengan palet + landmark berbeda; corner names per lintasan (Magma tidak lagi memakai nama Emerald).
+- [x] 2P split-screen versus terverifikasi visual (tools/versus-proof.png): mesh balapan P2 + HUD P2 + kontrol P1/P2 independen (WASD/Left-Shift vs Arrows/Right-Shift).
 - [x] Drift 3-tier terlihat: percikan api roda belakang + bar TURBO I/II/III + speed lines (FOV 62→76 saat boost).
 
 ## Sumbu C — Kriteria 3+4: feel, polish, look
-- [x] Kecepatan terlihat: speedometer berubah antar shot (161 / 147 km/h), asap ban, jejak drift, parallax tribun/pohon/pagar.
+- [x] Kecepatan terlihat: speedometer berubah antar shot (161 / 161 km/h), asap ban + percikan drift, parallax tribun/pohon/pagar.
 - [x] Drift terbaca tanpa suara: shot 1 = TURBO III CHARGING + percikan api.
 - [x] Start terasa seperti start: countdown 3-2-1-GO + grid 6 kart (probe_laps: countdown gates the start).
 - [x] Art berlapis (HARAM geometris): kart = chassis + kokpit kaca + 4 roda bermekanik + spoiler + lampu + knalpot; driver = kepala + helm/rambut + badan berpakaian + tangan + kaki + trait per karakter (tanduk/sayap/halo/taring/dll); alam = pohon berbatang + 3 lapis daun + semak + bunga + pagar kayu + reruntuhan + kincir + tribun + gerbang finish batu.

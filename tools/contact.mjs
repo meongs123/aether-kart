@@ -13,8 +13,8 @@ const imgs = shots.map((s) => {
   return `data:image/jpeg;base64,${b64}`;
 });
 const html = `<html><body style="margin:0;background:#111"><div style="width:768px;margin:0 auto">
-<img src="${imgs[0]}" style="width:768px;height:480px;object-fit:cover;display:block">
-<div style="display:flex">${imgs.slice(1).map((u) => `<img src="${u}" style="width:256px;height:160px;object-fit:cover">`).join('')}</div>
+<img src="${imgs[0]}" style="width:768px;height:432px;object-fit:contain;display:block">
+<div style="display:flex">${imgs.slice(1).map((u) => `<img src="${u}" style="width:256px;height:144px;object-fit:contain">`).join('')}</div>
 </div></body></html>`;
 const exe = process.env.CHROMIUM_PATH || '/home/hatch/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome';
 const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });

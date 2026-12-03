@@ -14,7 +14,7 @@ Build: 3 Des 2026, 10:40–13:45 WIB (builder subagent, koordinator parent). Dea
 | probe_cameras | 14 pass, 0 fail (5 mode, cycle, blend, FOV 62→76, shake deterministik) |
 | mission_driver | 7 pass, 0 fail — cup 100/100, coins 663, items 45, drift boosts 15, 8.913 steps |
 | gate.mjs | 12 pass, 0 fail (main.ts 3.227 B, shots 4, dossier 638.821 B) |
-| **Total** | **83 pass, 0 fail** |
+| **Total** | **76 probe + 7 mission = 83 checks pass, 0 fail** |
 
 ## Mission driver (input asli, tanpa teleport)
 - Race 1 Emerald Ruins: P1, +50 pts, 49,0 dtk, fruit 10/10, items 15, drift boosts 6, 2.943 steps.
@@ -23,21 +23,29 @@ Build: 3 Des 2026, 10:40–13:45 WIB (builder subagent, koordinator parent). Dea
 - Cup: 100/100, coins 663 (target 663).
 
 ## Screenshot (4, 1280×720 JPEG q82, 0 console error)
-- 01-cover-race.jpg 105.553 B sha256 1de1174ae8227cd97b46d86522cce81405bc52cd3c538b5d0bbe508896502391 — LAP 2/3, P3, fruit 10/10 JUICED, STAR MISSILE, 161 KM/H, TURBO III CHARGING.
-- 02-character-select.jpg 96.973 B sha256 3c5802b8b551c0f6fc7d8b7956cb783cd5efd0dd6f2af7c31fb5281cd7e3830e — 12 karakter, stats, 2 mode, preview kart 3D.
-- 03-weapon-finish.jpg 106.931 B sha256 6cd805d35ca12bb15fe29cf7988ef6c06e018d83be088d7a7992af2f19972670 — LAP 3/3, P2, STAR-MISSILE HIT!, 147 KM/H, FINISH LINE.
-- 04-adventure-trophy.jpg 93.089 B sha256 46b065783ce127188a96f46f8d4114f48a48f4070e55c2c89ed819bb2d9872cb — 100/100, coins 663, rekap +50/+30/+20.
+- 01-cover-race.jpg 107.076 B sha256 e22e989dafb194beaba224cbb188db50ad196b936fb0697e600f10f3a321c702 — LAP 2/3, P3, fruit 10/10 JUICED, STAR MISSILE, 161 KM/H, TURBO II CHARGING, finish arch ahead.
+- 02-character-select.jpg 97.197 B sha256 67c99ae57f6a6221d99ba8d298360b439ebf231342205650a2aa65b3fa5aa0fd — 12 karakter, stats, 2 mode, preview kart 3D.
+- 03-weapon-finish.jpg 101.537 B sha256 b268c1851405662dcc1a121faba4cd138459c5ff9b9de95ad6d72090d448fcb1 — LAP 3/3, P5, STAR-MISSILE HIT!, 161 KM/H, FINISH LINE arch, Magma Foundry.
+- 04-adventure-trophy.jpg 94.650 B sha256 28091b31fca11a2cb96a74208c5a3e41d18a595b0e99284f0143ba1945104cb6 — 100/100, coins 663, rekap +50/+30/+20, 45 items, 15 drift boosts.
 
 ## Determinisme (bukti 2 run = byte sama)
-- main.ts 2× run: dossier.json sha256 fc02b6bc20687e68ecbce6b7e9ab899ed372c629592f90b278369b18f02ac857 (identik), game/ + screenshots/ identik (diff -r kosong).
-- Screenshot re-capture: cover 1de1174a… dan trophy 46b06578… byte-identik di 2 run capture penuh yang berbeda; select kembali ke sha yang sama persis (3c5802b8…) setelah revert sudut showroom.
+- main.ts 2× run: dossier.json sha256 eae2d0ff602bcee6e000bb3dae10138a81e5253d767b8ec79da020f51869dd9e (identik), game/ + screenshots/ identik (diff -r kosong).
+- Screenshot re-capture: semua 4 shot byte-identik di 2 run capture penuh yang berbeda (cover e22e989d…, select 67c99ae5…, finish b268c185…, trophy 28091b31…); staging Node cocok dengan capture browser (cover 2268 steps, finish 3573 steps).
 - RNG terpusat: random.js mulberry32 + fork(label); tanpa Math.random / clock / network di sim (satu-satunya Math.random yang sempat ada di sparks + camera shake sudah diganti seeded/deterministik).
 
 ## Ukuran
-- main.ts 3.227 B (≤5 KB, thin entry + self-gate). game/ 701.348 B, 23 entri (three.min.js 603.445 B r128). dossier.json 638.821 B (≤1,5 MiB). index.html 8.741 B.
+- main.ts 3.227 B (≤5 KB, thin entry + self-gate). game/ 701.348 B, 23 entri (three.min.js 603.445 B r128). dossier.json 648.075 B (≤1,5 MiB). index.html 8.741 B.
 
 ## Blind panel
-- tools/blind_panel.mjs: 4 slot (A cover, B select, C trophy, D finish — sealed, seed 99). Penilaian buta: A (cover) menang di antara 4 shot sendiri. CATATAN JUJUR: pool kompetitor kosong (0 cover kompetitor tersedia) — tidak ada perbandingan buta eksternal.
+- tools/blind_panel.mjs: 4 slot (A cover, B select, C trophy, D finish — sealed, seed 99). Penilaian buta: A (cover) menang di antara 4 shot sendiri — verdict tercatat di tools/blind-panel-verdict.json (dijudikan SEBELUM membaca sealed file; sealed mengonfirmasi A = cover). CATATAN JUJUR: pool kompetitor kosong (0 cover kompetitor tersedia) — tidak ada perbandingan buta eksternal.
+
+## Fix pass 3 Des (QC independen + Red Team — fixer subagent, koordinator parent)
+- Cover re-stage ke Home Straight (arch + garis finis masuk frame, P3, TURBO II); langit gradien dipulihkan (hapus override solid) + 3 awan besar; asap drift diperbaiki (tidak lagi menelan kart); ledakan hit diperbaiki (fireball terlihat).
+- Finish pindah ke Magma (lava + kerb oranye), gap kontrol 30–50 m, hit di frac 0,90 (P5), ledakan terlihat di target.
+- 2P split-screen diperbaiki + bukti visual tools/versus-proof.png (kart P2 + HUD P2 + input independen).
+- Trophy: angka nyata (45 items, 15 drift boosts), podium nyata (ELF/GHOST/CYBORG), koin live, 3 sirkuit, tanpa emoji.
+- Teks: shots.json jujur; README "83 probe" → "76 probe + 7 mission"; aerial 75° kini benar; setir 3D nyata; Esc pause nyata; contact.mjs fitted-inside.
+- Residual: podium trophy masih panel DOM (bukan 3D); first-person 60 fps belum terverifikasi hardware; blind pool kompetitor 0.
 
 ## Iterasi / perbaikan berbasis bukti (v1 → v2)
 1. Missile tidak pernah kena: createMissile tidak menyetel speed (NaN) → perbaiki, speed 58 (JUICED 70).
