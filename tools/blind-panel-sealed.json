@@ -1,0 +1,21 @@
+{
+  "seed": 99,
+  "slots": [
+    {
+      "slot": 1,
+      "label": "own:01-cover-race.jpg"
+    },
+    {
+      "slot": 2,
+      "label": "own:02-character-select.jpg"
+    },
+    {
+      "slot": 3,
+      "label": "own:04-adventure-trophy.jpg"
+    },
+    {
+      "slot": 4,
+      "label": "own:03-weapon-finish.jpg"
+    }
+  ]
+}

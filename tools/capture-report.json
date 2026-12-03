@@ -1,0 +1,18 @@
+[
+  {
+    "file": "02-character-select.jpg",
+    "bytes": 96973,
+    "sha256": "3c5802b8b551c0f6fc7d8b7956cb783cd5efd0dd6f2af7c31fb5281cd7e3830e",
+    "info": {
+      "shot": "select",
+      "steps": 0,
+      "lap": 1,
+      "fruit": 0,
+      "item": null,
+      "place": 6,
+      "fired": false
+    },
+    "errors": [],
+    "ok": true
+  }
+]
