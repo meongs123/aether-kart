@@ -1,0 +1,44 @@
+# DESIGN.md — "THE BAR" — AETHER KART
+
+## The game in one line
+AETHER KART — a 3D kart racer (Three.js r128, vendored, zero-network): 12 fantasy racers,
+3 tracks, Aether Fruit → JUICED weapon upgrades, 5 Mystery Items, 3-tier drift boost,
+5 cameras, Adventure Trophy Cup (3 races, 100/100) + 2P local split-screen versus.
+
+## Sumbu A — Kriteria 1: kelengkapan harfiah (yang memutuskan pairwise duluan)
+Pembanding: house game #2 (starter — bukan game balap) dan modal entry generik (top-down 2D,
+mobil geometris, oval datar, tanpa posisi, tanpa hasil finis).
+Target "must beat on every axis":
+- [x] Cover (768×480 DAN 300 px): track + kart + LAP 2/3 + 161 KM/H + P3 + Aether Fruit 10/10 JUICED + STAR MISSILE + minimap bentuk lintasan — semua terbaca tanpa zoom.
+- [x] 4 shot, 4 beat berbeda (mid-race drift / character select / weapon finish / trophy podium).
+- [x] Finish line yang berarti: shot 3 = STAR-MISSILE HIT! di LAP 3/3 + banner FINISH LINE; shot 4 = hasil cup (P1–P3, +50/+30/+20, 100/100, 663 coins).
+
+## Sumbu B — Kriteria 2: depth yang TERLIHAT
+- [x] Aether Fruit 0–10 di HUD, JUICED menyala saat 10/10; JUICED upgrade senjata (missile 58→70 m/s, turbo +34→+44 km/h).
+- [x] Menara posisi P1–P6 selalu di layar; paket rapat: autopilot mission menang P1 dengan selisih tipis (49,0 dtk vs AI ~51 dtk).
+- [x] 12 karakter, stat Speed/Accel/Drift semua berbeda (12 triple unik); 3 lintasan (Emerald Ruins / Magma Foundry / Sky Citadel) dengan palet + landmark berbeda.
+- [x] Drift 3-tier terlihat: percikan api roda belakang + bar TURBO I/II/III + speed lines (FOV 62→76 saat boost).
+
+## Sumbu C — Kriteria 3+4: feel, polish, look
+- [x] Kecepatan terlihat: speedometer berubah antar shot (161 / 147 km/h), asap ban, jejak drift, parallax tribun/pohon/pagar.
+- [x] Drift terbaca tanpa suara: shot 1 = TURBO III CHARGING + percikan api.
+- [x] Start terasa seperti start: countdown 3-2-1-GO + grid 6 kart (probe_laps: countdown gates the start).
+- [x] Art berlapis (HARAM geometris): kart = chassis + kokpit kaca + 4 roda bermekanik + spoiler + lampu + knalpot; driver = kepala + helm/rambut + badan berpakaian + tangan + kaki + trait per karakter (tanduk/sayap/halo/taring/dll); alam = pohon berbatang + 3 lapis daun + semak + bunga + pagar kayu + reruntuhan + kincir + tribun + gerbang finish batu.
+- [x] Satu bentuk lintasan yang diingat: loop ginjal Emerald Ruins + minimap hijau bentuknya; landmark kincir + gerbang finish megah.
+- [x] UI di tepi frame, tidak menutupi jalan; HUD DOM tajam di 768×480 dan 300 px.
+
+## Art Bible
+- Palet Emerald: langit biru-emas (#87c5e8→#ffe9a8), rumput #5da24a, aspal #4a4a52, kerb merah-putih. Magma: langit senja #3a1f2e→#ff7a2a, kerb oranye. Sky: biru #6fb7ff→#fff3c4, kerb biru-putih.
+- Kart (12): warna unik per karakter; Elf hijau (5/8/9), Demon merah (8/5/5), Ghost biru pucat (9/6/6), Golem biru batu (6/5/9), dst — lihat 2-characters.js.
+- Lintasan: Emerald 564 m, 8 tikungan bernama (T1 Ruins Bend … T8 Home Straight); Magma + Sky bentuk berbeda.
+- HUD: LAP 30 px, speed 52 px, headline 26 px, fruit bar 220 px, minimap 220×170.
+- Shot: 1-cover (chase, paket, TURBO III) / 2-select (12 kartu + preview kart 3D di podium emas) / 3-finish (missile hit, LAP 3/3) / 4-trophy (podium + rekap 100/100).
+
+## Kamera (5 mode, 6b-cameraController.js)
+CHASE CAM (default, FOV 62→76 saat turbo, shake saat ledakan) · FIRST-PERSON (kokpit, kemudi visual ikut belok) · AERIAL VIEW (bird-eye 75°, seluruh tikungan) · DRIFT ACTION (low-angle, ayun saat drift) · LOOK-BACK (tahan V / klik kanan). Ganti via C atau klik badge HUD; transisi smooth lerp ~0,4 dtk.
+
+## Rumus (kontrak angka)
+- Top speed = 132 + Speed×3,4 km/h (149–166); accel = 26 + Accel×2,6 m/s²; grip = 0,55 + Drift×0,045.
+- Drift: SPARK <0,7 dtk → boost 0,8 dtk +18 km/h; FLAME <1,5 dtk → 1,4 dtk +30; OVERDRIVE ≥1,5 dtk → 2,2 dtk +46.
+- Coins per race = 71 + 3×points + 5×fruit; perfect cup = 663. Cup points: menang race 1 +50, race 2 +30, race 3 +20 = 100/100.
+- JUICED: top speed +8%, missile 58→70 m/s, turbo +34→+44 km/h, shield 6→9 dtk.
