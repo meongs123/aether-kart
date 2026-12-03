@@ -119,7 +119,7 @@ export function buildEnvironment(scene, arc, track, rng) {
     '#' + track.ground.toString(16).padStart(6, '0'),
     track.id === 'magma' ? ['#2a1a16', '#5a3a28', '#ff6a1a', '#1a1210']
       : track.id === 'sky' ? ['#9fd0f0', '#ffffff', '#6aa8d8', '#e8f8ff']
-      : ['#4a8a3a', '#6ab85a', '#3a7a32', '#8ac86a'],
+      : ['#2c9113', '#46c12d', '#1b800f', '#70d23e'],
     track.id === 'magma' ? 5 : 7);
   // Rolling terrain (not a flat disc): a 560 m plane displaced by
   // terrainHeightAt, so the ground hugs the elevated/banked road and the
@@ -337,12 +337,12 @@ export function buildEnvironment(scene, arc, track, rng) {
   // Sun: bright disc + directional light with shadows.
   const sun = sph(6, 0xffe9a8, 120, 70, -140, { emissive: 0xffd23b });
   scene.add(sun);
-  const light = new THREE.DirectionalLight(0xfff2d8, 0.7);
+  const light = new THREE.DirectionalLight(0xfff2d8, 1.0);
   light.position.set(90, 120, 40); light.castShadow = true;
   light.shadow.mapSize.set(2048, 2048);
   light.shadow.camera.left = -120; light.shadow.camera.right = 120;
   light.shadow.camera.top = 120; light.shadow.camera.bottom = -120;
   scene.add(light);
-  scene.add(new THREE.AmbientLight(0xbfd8ff, 0.2));
-  scene.add(new THREE.HemisphereLight(0xffd9a0, 0x5da24a, 0.2)); // warm golden-hour sky bounce
+  scene.add(new THREE.AmbientLight(0xbfd8ff, 0.45));
+  scene.add(new THREE.HemisphereLight(0xffd9a0, 0x3ccc22, 0.45)); // warm golden-hour sky bounce (ground = Emerald grass, Ronde 4 fix F2)
 }

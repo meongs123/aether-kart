@@ -76,7 +76,11 @@ function makeInstance(id, clipName) {
     const act = mixer.clipAction(clip);
     if (spec.sitOnce && clipName === spec.sit) { act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; }
     act.play();
-    mixer.update(clip.duration);
+    // Bake pose: Sit/Idle bake at the clip END (seated/standing rest pose).
+    // Cheer bakes at 47% of its 1.67 s clip — the arms-up PEAK (at the end
+    // the arms have already come back down, so the podium winner read as
+    // idle, not cheering; Ronde 4 fix F1).
+    mixer.update(clipName === 'Cheer' ? clip.duration * 0.47 : clip.duration);
   }
   const group = new THREE.Group();
   group.add(clone);

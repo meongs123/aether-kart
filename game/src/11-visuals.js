@@ -172,20 +172,20 @@ export function buildPodiumGroup(podiumChars, seed) {
       }
     }
   });
-  // Gold trophy cup HIGH above the winner's head AND 0.7 m behind them
-  // (bowl y 6.9, z -0.6: v3b — at 6.5/z 0.1 the stem stacked exactly on the
-  // ELF hood tip in shot 04; pushed up +0.4 and back, the cup clears the
-  // hood and reads as held above the champion).
+  // Gold trophy cup HIGH above the winner's head AND 1.0 m behind them
+  // (bowl y 7.4, z -0.9: Ronde 4 fix F3 — at 6.9/z -0.6 the stem stacked on
+  // the ELF hood tip in shot 04; pushed up +0.5 and back +0.3, the cup
+  // clears the hood and reads as held above the champion).
   const gold = new THREE.MeshPhongMaterial({ color: 0xffd23b, shininess: 130, emissive: 0x664400 });
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.3, 0.7, 16), gold);
-  bowl.position.set(0, 6.9, -0.6); g.add(bowl);
+  bowl.position.set(0, 7.4, -0.9); g.add(bowl);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 10), gold);
-  stem.position.set(0, 6.2, -0.6); g.add(stem);
+  stem.position.set(0, 6.7, -0.9); g.add(stem);
   const tbase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.22, 12), gold); // round base, not a slab
-  tbase.position.set(0, 5.75, -0.6); g.add(tbase);
+  tbase.position.set(0, 6.25, -0.9); g.add(tbase);
   [-1, 1].forEach((s) => {
     const h = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 16), gold);
-    h.position.set(s * 0.62, 6.8, -0.6); g.add(h);
+    h.position.set(s * 0.62, 7.3, -0.9); g.add(h);
   });
   // Winner's kart, repainted gold, parked to the RIGHT of the podium, angled —
   // v2 parked it dead-centre in front, hiding the 1st-place driver's legs.

@@ -330,7 +330,7 @@ export function buildCrateMesh() {
 // bright two-stage flame. Reads as a rocket at a glance, not an orange blob.
 export function buildMissileMesh() {
   const g = new THREE.Group();
-  const body = cyl(0.24, 0.24, 1.2, 0xffffff, 0, 0, 0); body.rotation.x = Math.PI / 2; g.add(body);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.2, 12), mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.35 })); body.rotation.x = Math.PI / 2; body.castShadow = true; g.add(body); // Ronde 4 fix F4: emissive putih 0.35 — bodi putih harus tetap putih di bawah ACES (tanpa ini peak p99 bodi hanya ~205 vs v3d 252)
   [-0.35, 0.35].forEach((z) => {
     const band = torus(0.25, 0.05, 0xd02020, 0, 0, z); band.rotation.x = 0; g.add(band);
   });

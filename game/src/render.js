@@ -15,7 +15,7 @@ export function createRenderer(canvas) {
   // Ronde 4 luxury (STANDAR §8.3): ACES filmic tone mapping, exposure lifted
   // to compensate the ACES shoulder so the golden-hour palette stays warm.
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.15;
   return renderer;
 }
 
@@ -209,14 +209,15 @@ export function syncScene(built, race, time, dt, extraRace) {
     // flip made it worse. RT1 misidentified the orange FLAME cone as the
     // gold nose cone; in v3c the nose (gold cone + white nose jewel at its
     // tip) was already on the blast side. The v3c comment was right.
-    // Scale 2.5 -> 3.4 and 6 m -> 8 m behind the blast (toward the chase
-    // camera, F1): at 300 px the v3c ghost was only a ~21x5 px white line;
-    // bigger + closer + a white smoke trail behind the tail is what makes
-    // it read as a ROCKET at thumbnail size. Lateral offset stays 4 m so
-    // the bigger ghost does not slide over the ALIEN kart (left of the
-    // blast) or the arch lintel (F6).
+    // Scale 2.5 -> 3.4 (v3d) -> 4.0 (Ronde 4 fix F4): at 300 px the v3c ghost
+    // was only a ~21x5 px white line; bigger + closer + a white smoke trail
+    // behind the tail is what makes it read as a ROCKET at thumbnail size.
+    // The F2 relight lifted the body peak (max lum 214 -> 227) but the 300 px
+    // bright-run still trailed v3d (4 px vs 8 px), so the scale step fires.
+    // Lateral offset stays 4 m so the bigger ghost does not slide over the
+    // ALIEN kart (left of the blast) or the arch lintel (F6).
     const ghost = buildMissileMesh();
-    ghost.scale.setScalar(3.4);
+    ghost.scale.setScalar(4.0);
     ghost.position.set(-pose.tx * 8 + pose.nx * 4, -0.4, -pose.tz * 8 + pose.nz * 4);
     ghost.rotation.y = pose.heading + 1.0;
     boom.add(ghost);

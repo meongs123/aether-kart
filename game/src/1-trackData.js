@@ -23,9 +23,15 @@ export function sampleLoop(points, n) {
 }
 
 export const TRACKS = [
+  // Emerald ground 0x5da24a -> 0x3ccc22 (Ronde 4 fix F2, deviasi dari brief
+  // yang tercatat: lampu sesuai brief saja TIDAK mencapai gate rumput —
+  // val 0,60/sat 0,42 di total 1,1 -> val 0,77/sat 0,27 di total 1,9; ACES
+  // mendesaturasi, jadi tidak ada titik lampu yang lolos val >=0,8 +
+  // sat >=0,42. Sumber rumput dijenuhkan (S 0,54 -> 0,83, V 0,64 -> 0,80)
+  // agar render mencapai gate tanpa revert ACES. Visual-only; fisika/skor tak berubah.
   {
     id: 'emerald', name: 'Emerald Ruins', laps: 3,
-    sky: 0x87c5e8, skyBottom: 0xffb347, ground: 0x5da24a, road: 0x4a4a52, kerbA: 0xe23b3b, kerbB: 0xf5f2e8,
+    sky: 0x87c5e8, skyBottom: 0xffb347, ground: 0x3ccc22, road: 0x4a4a52, kerbA: 0xe23b3b, kerbB: 0xf5f2e8,
     fog: 0xcfe8f5, accent: 0x2fae5f,
     points: [[0,-78],[58,-62],[86,-14],[64,34],[80,72],[24,92],[-32,76],[-74,58],[-90,8],[-64,-34],[-38,-62]],
     fruitFractions: [0.06,0.15,0.24,0.33,0.42,0.51,0.60,0.69,0.78,0.88],
