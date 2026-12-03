@@ -9,7 +9,7 @@ import { createRace, stepRace, autopilotInput } from './6a-raceEngine.js';
 import { startAdventureRace, advanceCup } from './9-modes.js';
 
 export const SHOT_LIST = [
-  { name: 'cover', file: SHOT_NAMES.cover, desc: 'Sunset Esses drift, LAP 2/3, P6 (all 5 AI ahead in a tight pack), fruit 10/10 JUICED, Star-Missile armed, TURBO II, fruit line + mystery crate ahead, windmill in the distance' },
+  { name: 'cover', file: SHOT_NAMES.cover, desc: 'Sunset Esses, LAP 2/3, P6 (all 5 AI ahead in a tight pack), fruit 10/10 JUICED, Star-Missile armed, TURBO II BOOST! with blue-orange turbo flames, fruit line + mystery crate ahead, windmill in the distance' },
   { name: 'select', file: SHOT_NAMES.select, desc: 'Character select: 12 illustrated face portraits, mode choice, full kart + standing driver on the gold podium' },
   { name: 'finish', file: SHOT_NAMES.finish, desc: 'Star-Missile hits the leader under the FINISH LINE arch, LAP 3/3, Magma Foundry, P5 — big fireball + frozen missile at impact' },
   { name: 'trophy', file: SHOT_NAMES.trophy, desc: 'Adventure Cup champion: 3D podium with the top 3 drivers + gold trophy, fireworks + confetti under a dusk sky, recap panel 100/100, 663 coins, real cup stats (45 items, 15 drift boosts)' },
@@ -103,20 +103,30 @@ export function stageShot(name, seed) {
       inp.useItem = !!race.player.item;
       stepRace(race, inp, 1 / 60); extra++;
     }
-    // Phase C: drive to the Esses, then force a hard drift from 0.74 of the lap
-    // so the frame freezes mid-drift with the crate ~28 m and the fruit line
-    // ~55 m ahead. Gap management: from mid-lap, brake whenever the player is
-    // P1–P5 (fewer than 5 AI ahead) and pace-match when the leader is <12 m
-    // ahead, so the whole pack sits ahead at the drift zone; at 0.68–0.74 bleed
-    // speed to ~24 m/s (P6: nobody behind, so braking cannot lose a place) so
-    // the player does not rocket past the pack mid-drift — at full speed the
-    // player passed 3 AI in 30 steps because the AI brake for the 0.75 corner.
-    // In the drift zone itself NEVER brake — prolonged braking drops speed
-    // below 6 m/s and cancels the drift (charge resets).
+    // Phase C: drive to the Esses, force a hard drift from 0.74 of the lap
+    // until OVERDRIVE charge (>= 1.5 s), then RELEASE the drift so the turbo
+    // boost fires — and freeze mid-BOOST (v3: the v2 frame froze while
+    // CHARGING, so the blue-orange boost flame never rendered — the flame
+    // only spawns while boostTime > 0). The 40 settle renders do not step
+    // the engine, so boostTime stays frozen and the flame stays visible.
+    // Gap management: from mid-lap, brake whenever the player is P1–P5
+    // (fewer than 5 AI ahead) and pace-match when the leader is <12 m
+    // ahead, so the whole pack sits ahead at the drift zone; at 0.68–0.74
+    // bleed speed to ~24 m/s (P6: nobody behind, so braking cannot lose a
+    // place) so the player does not rocket past the pack mid-drift — at full
+    // speed the player passed 3 AI in 30 steps because the AI brake for the
+    // 0.75 corner. In the drift zone itself NEVER brake — prolonged braking
+    // drops speed below 6 m/s and cancels the drift (charge resets).
     const homeRun = (r) => {
       const inp = autopilotInput(r, 1 / 60);
       const frac = r.player.s / r.arc.length;
       if (r.player.lap === 2 && frac > 0.74) {
+        // Drift zone: throttle 0.6 (v2 behaviour). Throttle 0 (first v3 try)
+        // stalled the kart off-track: steer=1 slides lateral to the 6.2 clamp
+        // (off-track -14 m/s^2) and speed fell under 6, cancelling the drift
+        // and parking the kart at frac 0.77 (debug: speed 0.0, home=7200).
+        // Throttle 0.6 keeps ~35 m/s; the stop below fires at charge 0.9
+        // (frac ~0.79, place still 6) before the kart can pass the pack.
         inp.throttle = 0.6; inp.brake = false;
         inp.steer = 1; inp.drift = true; inp.useItem = false;
       } else if (r.player.lap === 2 && frac > 0.68) {
@@ -132,7 +142,16 @@ export function stageShot(name, seed) {
       return inp;
     };
     const home = tickUntil(race, (r) => r.player.lap === 2 && r.player.fruit >= 10 && r.place >= 5 && r.player.driftHeld && r.player.driftCharge > 0.9 && r.player.s > r.arc.length * 0.78, 60 * 120, homeRun);
-    return { kind: 'race', race, steps: steps + extra + home, camera: 'chase' };
+    // Phase D: release the drift in ONE step — the FLAME boost fires
+    // (charge 0.9-1.5 -> boostTime 1.4 s) and the frame freezes with the
+    // boost live, so the blue-orange turbo flame renders. One step only:
+    // the leader is ~1 m ahead here, so any more driving passes the pack
+    // and the cover loses its P6 framing (charge 1.5 needed ~frac 0.84,
+    // by which time place was already 4 — first v3 try, home=7200, lap 4).
+    // useItem MUST stay false: the autopilot would fire the armed
+    // star-missile on this step.
+    stepRace(race, { steer: 0, throttle: 0.6, brake: false, drift: false, useItem: false }, 1 / 60);
+    return { kind: 'race', race, steps: steps + extra + home + 1, camera: 'chase' };
   }
   if (name === 'finish') {
     // Magma, LAP 3: keep a real 30–50 m gap to the leader, then fire the

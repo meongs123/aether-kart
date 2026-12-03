@@ -1,11 +1,11 @@
 [
   {
     "file": "01-cover-race.jpg",
-    "bytes": 124429,
-    "sha256": "12f9c75a37f8b1c5aa7b9f0e80a8700bb2ea4d4a61efe673e936d8e9e75d2fd3",
+    "bytes": 114272,
+    "sha256": "8970504c266cb251c59f73d178d55e207bd3aed0fbaf7d39b9878a6d00cc1171",
     "info": {
       "shot": "cover",
-      "steps": 2210,
+      "steps": 2211,
       "lap": 2,
       "fruit": 10,
       "item": "star-missile",
@@ -17,8 +17,8 @@
   },
   {
     "file": "02-character-select.jpg",
-    "bytes": 103702,
-    "sha256": "e7bc8cb79d91b0ad0a1b122eb611c82e3d957218d5643f3efde2c03b8f6a2108",
+    "bytes": 107765,
+    "sha256": "245d999ab579e08355cb80f285bf7dcbc3f8394bb7a36f6fe2a0c4030ea1b4d2",
     "info": {
       "shot": "select",
       "steps": 0,
@@ -33,15 +33,15 @@
   },
   {
     "file": "03-weapon-finish.jpg",
-    "bytes": 103293,
-    "sha256": "f7e9c67b0b192521cb2267dcba3b978109fc633567691ec0d43d300181e019ee",
+    "bytes": 110307,
+    "sha256": "347de93753c82d8f6bc67251d1ef4f77e6bebb4be1fcc02426c4deadcebdd785",
     "info": {
       "shot": "finish",
-      "steps": 3573,
+      "steps": 4140,
       "lap": 3,
       "fruit": 10,
       "item": null,
-      "place": 5,
+      "place": 6,
       "fired": true
     },
     "errors": [],
@@ -49,11 +49,11 @@
   },
   {
     "file": "04-adventure-trophy.jpg",
-    "bytes": 124810,
-    "sha256": "065ecd5c02bc6b1789d0e3fefb371bf66c5d314ec208c270de23fb1f946b6466",
+    "bytes": 131760,
+    "sha256": "81aebefb5075bf4d547904acdd81567a729243fcc206cdee7244cb549a8c248a",
     "info": {
       "shot": "trophy",
-      "steps": 8913,
+      "steps": 9785,
       "lap": 1,
       "fruit": 0,
       "item": null,

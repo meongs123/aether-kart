@@ -1,6 +1,7 @@
 // render.js — Three.js scene: build once per track, sync kart meshes every frame.
 // Data (race state) and render (meshes) are separate modules.
-import { buildKartMesh, buildTrackMesh, buildEnvironment, buildFruitMesh, buildCrateMesh, buildMissileMesh } from './3-kartBuilder.js';
+import { buildKartMesh, buildTrackMesh, buildFruitMesh, buildCrateMesh, buildMissileMesh } from './3-kartBuilder.js';
+import { buildEnvironment, terrainHeightAt } from './3b-environment.js';
 import { buildWindmill } from './11-visuals.js';
 import { createSeededRng } from './random.js';
 
@@ -44,18 +45,23 @@ export function buildScene(race, extraRace) {
   // finish arch so the golden-hour cover has a windmill in the distance.
   if (track.id === 'emerald') {
     const wp = race.arc.poseAt(race.arc.length * 0.90, -28);
-    scene.add(buildWindmill(wp.x, wp.z, 1.5));
+    const wm2 = buildWindmill(wp.x, wp.z, 1.5);
+    wm2.position.y = terrainHeightAt(race.arc, wp.x, wp.z);
+    scene.add(wm2);
   }
   // Fruit meshes (10) + crate meshes (5), bobbing and spinning.
-  const fruits = race.fruitAt.map((s) => {
+  // Base heights follow the track elevation at their arc position.
+  const fruitBaseY = race.fruitAt.map((s) => race.arc.poseAt(s, 0).y);
+  const crateBaseY = race.crateAt.map((s) => race.arc.poseAt(s, 0).y);
+  const fruits = race.fruitAt.map((s, fi) => {
     const m = buildFruitMesh();
     const pose = race.arc.poseAt(s, (s % 7) - 3);
-    m.position.set(pose.x, 0, pose.z); scene.add(m); return m;
+    m.position.set(pose.x, fruitBaseY[fi], pose.z); scene.add(m); return m;
   });
-  const crates = race.crateAt.map((s) => {
+  const crates = race.crateAt.map((s, ci) => {
     const m = buildCrateMesh();
     const pose = race.arc.poseAt(s, 0);
-    m.position.set(pose.x, 1.1, pose.z); scene.add(m); return m;
+    m.position.set(pose.x, crateBaseY[ci] + 1.1, pose.z); scene.add(m); return m;
   });
   // Kart meshes for every racer.
   const karts = race.racers.map((r) => {
@@ -74,14 +80,19 @@ export function buildScene(race, extraRace) {
   const sparks = []; // {mesh, life}
   const explosions = []; // {mesh, life} — missile-hit bursts, kept visible for the shot
   const srng = createSeededRng(race.seed).fork('sparks'); // visual randomness is seeded too
-  return { scene, fruits, crates, karts, karts2, missiles, missiles2, slimeMeshes, sparks, explosions, srng };
+  return { scene, fruits, crates, fruitBaseY, crateBaseY, karts, karts2, missiles, missiles2, slimeMeshes, sparks, explosions, srng };
 }
 
 function syncKart(k, state, arc, time) {
   const pose = arc.poseAt(state.s, state.lateral);
-  k.group.position.set(pose.x, 0, pose.z);
-  k.group.rotation.y = -pose.heading + (state.driftYaw || 0) + (state.spinTime > 0 ? time * 9 : 0);
-  k.group.rotation.z = -(state.driftYaw || 0) * 0.4;
+  k.group.position.set(pose.x, pose.y, pose.z);
+  // v3 BUG FIX (user 13:13 WIB, live drive-test proved it): the kart mesh is
+  // +Z-forward (nose cone z=+1.45, exhausts z=-1.25) and heading =
+  // atan2(tx,tz), so the correct yaw is +heading — -heading turned every kart
+  // 180 deg, nose-first into the chase camera. Kart also leans INTO the
+  // banking (-bank: inside edge lower) and sits at the road elevation.
+  k.group.rotation.y = pose.heading + (state.driftYaw || 0) + (state.spinTime > 0 ? time * 9 : 0);
+  k.group.rotation.z = -(state.driftYaw || 0) * 0.4 - pose.bank * 0.9;
   const spin = state.speed * 0.6;
   k.wheels.forEach((w) => { w.rotation.x += spin * 0.016; });
   // Steering wheel turns with the kart (first-person view shows it).
@@ -98,8 +109,8 @@ function syncMissiles(built, race) {
     let mesh = missiles.get(mis);
     if (!mesh) { mesh = buildMissileMesh(); scene.add(mesh); missiles.set(mis, mesh); }
     const pose = race.arc.poseAt(mis.s, mis.lateral);
-    mesh.position.set(pose.x, 1.0, pose.z);
-    mesh.rotation.y = -pose.heading;
+    mesh.position.set(pose.x, pose.y + 1.0, pose.z);
+    mesh.rotation.y = pose.heading;
   });
   [...missiles.keys()].forEach((mis) => {
     if (!live.has(mis)) { scene.remove(missiles.get(mis)); missiles.delete(mis); }
@@ -120,7 +131,7 @@ export function syncScene(built, race, time, dt, extraRace) {
   fruits.forEach((m, i) => {
     const d = aheadDist(race.fruitAt[i]);
     m.visible = built.shotMode ? (d > 2 && d <= 70) : !race.fruitTaken.has(i);
-    m.position.y = Math.sin(time * 2 + i) * 0.15;
+    m.position.y = (built.fruitBaseY ? built.fruitBaseY[i] : 0) + Math.sin(time * 2 + i) * 0.15;
     m.rotation.y = time * 1.2 + i;
   });
   crates.forEach((m, i) => {
@@ -128,7 +139,7 @@ export function syncScene(built, race, time, dt, extraRace) {
     const d = aheadDist(race.crateAt[i]);
     m.visible = built.shotMode ? (d > 2 && d <= 70) : !race.crateTaken.has(key);
     m.rotation.y = time * 1.5 + i;
-    m.position.y = 1.1 + Math.sin(time * 2.4 + i) * 0.15;
+    m.position.y = (built.crateBaseY ? built.crateBaseY[i] : 0) + 1.1 + Math.sin(time * 2.4 + i) * 0.15;
   });
   // Missiles (P1 race + versus race, separate meshes).
   syncMissiles(built, race);
@@ -161,13 +172,16 @@ export function syncScene(built, race, time, dt, extraRace) {
       sh.rotation.set(built.srng() * 3, built.srng() * 3, 0);
       boom.add(sh);
     }
-    // Frozen missile OUTSIDE the blast, nose into it (7 m behind the blast
-    // centre, 3 m to the side) so the rocket itself reads in the frame.
+    // Frozen missile OUTSIDE the blast, nose into it (8 m behind the blast
+    // centre, 4 m to the side, scaled 1.6x, yawed 0.6 rad off the flight
+    // line) so the rocket reads in SIDE profile — v3 first try aimed it
+    // dead at the blast, so the chase camera only saw its tail flame.
     const ghost = buildMissileMesh();
-    ghost.position.set(-pose.tx * 7 + pose.nx * 3, 0.4, -pose.tz * 7 + pose.nz * 3);
-    ghost.rotation.y = -pose.heading;
+    ghost.scale.setScalar(1.6);
+    ghost.position.set(-pose.tx * 8 + pose.nx * 4, -0.6, -pose.tz * 8 + pose.nz * 4);
+    ghost.rotation.y = pose.heading + 0.6;
     boom.add(ghost);
-    boom.position.set(pose.x, 2.2, pose.z);
+    boom.position.set(pose.x, pose.y + 2.2, pose.z);
     scene.add(boom);
     explosions.push({ mesh: boom, life: 1.5 });
   }
@@ -186,7 +200,7 @@ export function syncScene(built, race, time, dt, extraRace) {
       mesh.scale.y = 0.4; mesh.position.y = 0.25; scene.add(mesh); slimeMeshes.set(s, mesh);
     }
     const pose = race.arc.poseAt(s.s, s.lateral);
-    mesh.position.set(pose.x, 0.25, pose.z);
+    mesh.position.set(pose.x, pose.y + 0.25, pose.z);
   });
   // Drift sparks: orange cones at the rear wheels while drifting or boosting.
   // Plus blue-orange turbo flames at both rear wheels on boost, and thick tyre
@@ -196,21 +210,29 @@ export function syncScene(built, race, time, dt, extraRace) {
     const pose = race.arc.poseAt(p.s, p.lateral);
     const sp = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.9, 6),
       new THREE.MeshBasicMaterial({ color: p.driftCharge >= 1.5 ? 0xffd23b : 0xff8a2a }));
-    sp.position.set(pose.x - pose.tx * 1.4 + (built.srng() - 0.5), 0.4, pose.z - pose.tz * 1.4 + (built.srng() - 0.5));
+    sp.position.set(pose.x - pose.tx * 1.4 + (built.srng() - 0.5), pose.y + 0.4, pose.z - pose.tz * 1.4 + (built.srng() - 0.5));
     sp.rotation.x = Math.PI / 2; scene.add(sp);
     sparks.push({ mesh: sp, life: 0.35 });
-    // Turbo flame: blue core + orange outer cone at each rear wheel while boosting.
+    // Turbo flame: 3-stage layered cone at each rear wheel while boosting
+    // (v3: the blue/white cores were SHORTER than the orange envelope, so the
+    // camera (behind the kart) only ever saw flat orange triangles. Now the
+    // hottest core pokes furthest toward the camera: white tip, blue ring,
+    // orange envelope — it reads as fire, not a fin).
     if (p.boostTime > 0) {
       [-0.8, 0.8].forEach((lat) => {
         const fp = race.arc.poseAt(p.s, p.lateral + lat);
-        const outer = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.3, 6),
+        const outer = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.5, 6),
           new THREE.MeshBasicMaterial({ color: 0xff8a2a }));
-        outer.position.set(fp.x - fp.tx * 1.8, 0.45, fp.z - fp.tz * 1.8);
+        outer.position.set(fp.x - fp.tx * 1.7, fp.y + 0.45, fp.z - fp.tz * 1.7);
         outer.rotation.x = -Math.PI / 2; scene.add(outer); sparks.push({ mesh: outer, life: 0.3 });
-        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.9, 6),
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.9, 6),
           new THREE.MeshBasicMaterial({ color: 0x3fb8ff }));
-        inner.position.set(fp.x - fp.tx * 1.6, 0.45, fp.z - fp.tz * 1.6);
+        inner.position.set(fp.x - fp.tx * 1.7, fp.y + 0.45, fp.z - fp.tz * 1.7);
         inner.rotation.x = -Math.PI / 2; scene.add(inner); sparks.push({ mesh: inner, life: 0.3 });
+        const core = new THREE.Mesh(new THREE.ConeGeometry(0.1, 2.2, 6),
+          new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        core.position.set(fp.x - fp.tx * 1.7, fp.y + 0.45, fp.z - fp.tz * 1.7);
+        core.rotation.x = -Math.PI / 2; scene.add(core); sparks.push({ mesh: core, life: 0.3 });
       });
     }
     // Tyre smoke: thick grey puffs at the rear wheels while drifting.
@@ -221,7 +243,7 @@ export function syncScene(built, race, time, dt, extraRace) {
       const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6),
         new THREE.MeshBasicMaterial({ color: 0xd8d8d8, transparent: true, opacity: 0.4 }));
       smoke.userData.smoke = true;
-      smoke.position.set(pose.x - pose.tx * 1.6 + (built.srng() - 0.5) * 0.6, 0.55, pose.z - pose.tz * 1.6 + (built.srng() - 0.5) * 0.6);
+      smoke.position.set(pose.x - pose.tx * 1.6 + (built.srng() - 0.5) * 0.6, pose.y + 0.55, pose.z - pose.tz * 1.6 + (built.srng() - 0.5) * 0.6);
       scene.add(smoke);
       sparks.push({ mesh: smoke, life: 0.5 });
     }

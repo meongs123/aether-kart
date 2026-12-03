@@ -1,0 +1,11 @@
+{
+  "tag": "pre",
+  "start": {
+    "speedKmh": "0",
+    "countdown": "GO!"
+  },
+  "mid": {
+    "speedKmh": "149"
+  },
+  "errors": []
+}

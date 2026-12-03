@@ -73,8 +73,11 @@ export function updateHud(h, race, cameraName, lookBack) {
   h.juicedTag.style.visibility = p.juiced ? 'visible' : 'hidden';
   h.finishBanner.style.visibility = (p.lap === 3) ? 'visible' : 'hidden';
   h.speedNum.textContent = Math.round(p.speed * 3.6);
+  // v3: the boost tier label must match the ACTUAL boost (boostKmh), not a
+  // hardcoded TURBO III — a FLAME release (charge 0.7-1.5, +30 km/h) used to
+  // display as TURBO III while boosting. SPARK +18 / FLAME +30 / OVERDRIVE +46.
   const tier = p.driftHeld ? (p.driftCharge >= 1.5 ? 'TURBO III' : p.driftCharge >= 0.7 ? 'TURBO II' : 'TURBO I')
-    : (p.boostTime > 0 ? 'TURBO III' : 'TURBO I');
+    : (p.boostTime > 0 ? (p.boostKmh >= 46 ? 'TURBO III' : p.boostKmh >= 30 ? 'TURBO II' : 'TURBO I') : 'TURBO I');
   h.driftLabel.textContent = tier + (p.driftHeld ? ' CHARGING' : p.boostTime > 0 ? ' BOOST!' : '');
   const charge = p.driftHeld ? Math.min(1, p.driftCharge / 1.5) : (p.boostTime > 0 ? Math.min(1, p.boostTime / 2.2) : 0);
   h.driftFill.style.width = Math.round(charge * 100) + '%';
@@ -181,7 +184,7 @@ export function showTrophy(h, cupResults, coins, podium) {
       <div class="cupTitle">ADVENTURE TROPHY CUP</div>
       <div class="cupSub">3 circuits — Emerald Ruins, Magma Foundry, Sky Citadel</div>
       <div class="cupBig">CHAMPION GOAL MET!</div>
-      <div class="cupTotal">Total Trophy Points: 100 / 100 &bull; Coins: ${coins}</div>
+      <div class="cupTotal">Total Trophy Points: ${cupResults.reduce((s, r) => s + (r.points || 0), 0)} / 100 &bull; Coins: ${coins}</div>
       <div class="cupRows">${rows}</div>
       <div class="cupFoot">The trophy is yours and the racer rests.<br>Press R to start a new adventure</div>
     </div>

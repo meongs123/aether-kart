@@ -34,28 +34,31 @@ export function cameraModeName(ctrl) {
 function lerp(a, b, t) { return a + (b - a) * t; }
 function lerp3(a, b, t) { return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t) }; }
 
-// Desired camera pose for a mode, from the kart pose {x,z,heading,tx,tz,nx,nz,speed,driftYaw,boostTime}.
+// Desired camera pose for a mode, from the kart pose {x,z,y,bank,heading,tx,tz,nx,nz,speed,driftYaw,boostTime}.
+// Camera heights ride on the track elevation (pose.y), so a cresting road
+// never swallows the chase cam (v3: elevation added to the track).
 export function desiredPose(mode, pose, dt) {
   const back = 9, up = 3.9;
+  const ey = pose.y || 0;
   const bx = pose.x - pose.tx * back, bz = pose.z - pose.tz * back;
   const lx = pose.x + pose.tx * 14, lz = pose.z + pose.tz * 14;
   switch (mode) {
     case 'first':
-      return { pos: { x: pose.x + pose.tx * 0.4, y: 1.7, z: pose.z + pose.tz * 0.4 }, look: { x: lx, y: 1.4, z: lz }, fov: 68 };
+      return { pos: { x: pose.x + pose.tx * 0.4, y: ey + 1.7, z: pose.z + pose.tz * 0.4 }, look: { x: lx, y: ey + 1.4, z: lz }, fov: 68 };
     case 'aerial': // true 75 deg: vertical 52 over horizontal 14 (4 back + 10 ahead)
-      return { pos: { x: pose.x - pose.tx * 4, y: 52, z: pose.z - pose.tz * 4 }, look: { x: pose.x + pose.tx * 10, y: 0, z: pose.z + pose.tz * 10 }, fov: 55 };
+      return { pos: { x: pose.x - pose.tx * 4, y: ey + 52, z: pose.z - pose.tz * 4 }, look: { x: pose.x + pose.tx * 10, y: ey, z: pose.z + pose.tz * 10 }, fov: 55 };
     case 'drift': {
       const side = pose.driftYaw !== 0 ? Math.sign(pose.driftYaw) : 1;
       return {
-        pos: { x: pose.x - pose.tx * 7 + pose.nx * side * 5, y: 2.1, z: pose.z - pose.tz * 7 + pose.nz * side * 5 },
-        look: { x: pose.x + pose.tx * 8, y: 1.1, z: pose.z + pose.tz * 8 }, fov: 70,
+        pos: { x: pose.x - pose.tx * 7 + pose.nx * side * 5, y: ey + 2.1, z: pose.z - pose.tz * 7 + pose.nz * side * 5 },
+        look: { x: pose.x + pose.tx * 8, y: ey + 1.1, z: pose.z + pose.tz * 8 }, fov: 70,
       };
     }
     case 'lookback':
-      return { pos: { x: pose.x + pose.tx * 6.5, y: 3.4, z: pose.z + pose.tz * 6.5 }, look: { x: pose.x - pose.tx * 16, y: 1.2, z: pose.z - pose.tz * 16 }, fov: 62 };
+      return { pos: { x: pose.x + pose.tx * 6.5, y: ey + 3.4, z: pose.z + pose.tz * 6.5 }, look: { x: pose.x - pose.tx * 16, y: ey + 1.2, z: pose.z - pose.tz * 16 }, fov: 62 };
     case 'chase':
     default:
-      return { pos: { x: bx, y: up, z: bz }, look: { x: lx, y: 1.2, z: lz }, fov: pose.boostTime > 0 ? 76 : 62 };
+      return { pos: { x: bx, y: ey + up, z: bz }, look: { x: lx, y: ey + 1.2, z: lz }, fov: pose.boostTime > 0 ? 76 : 62 };
   }
 }
 // Apply to a THREE camera; returns the active mode name for the HUD badge.

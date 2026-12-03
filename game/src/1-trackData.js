@@ -36,7 +36,7 @@ export const TRACKS = [
     id: 'magma', name: 'Magma Foundry', laps: 3,
     sky: 0x3a1f2e, skyBottom: 0xff7a2a, ground: 0x3d2b26, road: 0x3a3a40, kerbA: 0xff5a1a, kerbB: 0xffe9a8,
     fog: 0x8a4a30, accent: 0xff6a1a,
-    points: [[0,-70],[70,-48],[88,10],[52,52],[66,80],[0,88],[-66,80],[-52,52],[-88,10],[-70,-48]],
+    points: [[0,-70],[52,-72],[88,-50],[80,-6],[52,10],[84,34],[56,62],[10,86],[-38,68],[-80,84],[-94,40],[-60,2],[-88,-32]],
     fruitFractions: [0.05,0.16,0.25,0.36,0.45,0.55,0.64,0.73,0.82,0.92],
     crateFractions: [0.12,0.30,0.48,0.66,0.84],
     landmark: 'lava falls + foundry chimneys',
@@ -45,7 +45,7 @@ export const TRACKS = [
     id: 'sky', name: 'Sky Citadel', laps: 3,
     sky: 0x6fb7ff, skyBottom: 0xfff3c4, ground: 0x7fb8d8, road: 0x55607a, kerbA: 0x2faeef, kerbB: 0xffffff,
     fog: 0xd8ecff, accent: 0xffd23b,
-    points: [[0,-82],[62,-58],[92,6],[58,48],[70,84],[0,96],[-70,84],[-58,48],[-92,6],[-62,-58]],
+    points: [[0,-84],[52,-82],[90,-58],[100,-8],[78,34],[88,72],[40,92],[-12,96],[-62,84],[-94,56],[-88,6],[-60,-28],[-84,-62],[-40,-78]],
     fruitFractions: [0.07,0.15,0.26,0.34,0.43,0.52,0.61,0.70,0.79,0.89],
     crateFractions: [0.10,0.28,0.46,0.64,0.82],
     landmark: 'cloud bridge + golden citadel spires',
@@ -80,12 +80,31 @@ export function buildTrackArc(track) {
     const len = Math.hypot(dx, dz) || 1;
     return [dx / len, dz / len];
   }
+  // Track elevation (pure sine profile per track, max ~2.5 m) + banking.
+  // Banking = road cross-slope from curvature: tight corners tilt inwards
+  // (inside edge lower), straights stay flat. Pure math — deterministic,
+  // and the physics (s-only) never sees it: it is visual only.
+  function elevationAt(s) {
+    const L = length, u = (2 * Math.PI * (((s % L) + L) % L)) / L;
+    if (track.id === 'magma') return 1.1 * Math.sin(2 * u + 0.8) + 0.9 * Math.sin(u + 2.2);
+    if (track.id === 'sky') return 1.8 * Math.sin(u + 0.1) + 0.8 * Math.sin(4 * u + 0.6);
+    return 1.4 * Math.sin(u + 0.4) + 0.7 * Math.sin(3 * u + 1.9);
+  }
+  function bankAt(s) {
+    const h0 = Math.atan2(...tangentAt(s - 3)), h1 = Math.atan2(...tangentAt(s + 3));
+    let d = h1 - h0;
+    while (d > Math.PI) d -= 2 * Math.PI;
+    while (d < -Math.PI) d += 2 * Math.PI;
+    const k = d / 6; // curvature 1/m (signed)
+    return Math.max(-0.30, Math.min(0.30, k * 4));
+  }
   function poseAt(s, lateral) {
     const [x, z] = pointAt(s);
     const [tx, tz] = tangentAt(s);
     // lateral offset to the left of travel: normal = (-tz, tx)
     const nx = -tz, nz = tx;
-    return { x: x + nx * lateral, z: z + nz * lateral, heading: Math.atan2(tx, tz), tx, tz, nx, nz };
+    const y = elevationAt(s), bank = bankAt(s);
+    return { x: x + nx * lateral, z: z + nz * lateral, y: y + lateral * bank, bank, heading: Math.atan2(tx, tz), tx, tz, nx, nz };
   }
   return { track, samples, cum, length, pointAt, tangentAt, poseAt };
 }

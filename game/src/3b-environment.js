@@ -1,0 +1,263 @@
+// 3b-environment.js — track environment (THREE r128, global THREE): textured ground,
+// varied trees per track, ruins, stands, fences, layered clouds, sun.
+// Visual-only; all randomness comes from the seeded rng passed in (deterministic).
+function mat(color, opts) {
+  return new THREE.MeshLambertMaterial(Object.assign({ color }, opts || {}));
+}
+function box(w, h, d, color, x, y, z, opts) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
+  m.position.set(x, y, z); m.castShadow = true; return m;
+}
+function cyl(rt, rb, h, color, x, y, z, seg) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 12), mat(color));
+  m.position.set(x, y, z); m.castShadow = true; return m;
+}
+function sph(r, color, x, y, z, opts) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat(color, opts));
+  m.position.set(x, y, z); m.castShadow = true; return m;
+}
+function ell(rx, ry, rz, color, x, y, z, opts) {
+  const m = sph(1, color, x, y, z, opts); m.scale.set(rx, ry, rz); return m;
+}
+function cone(r, h, color, x, y, z) {
+  const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12), mat(color));
+  m.position.set(x, y, z); m.castShadow = true; return m;
+}
+// Seeded speckle canvas texture (deterministic): base colour + lighter/darker
+// blotches + fine grain, so grass/rock/cloud-ground never reads as flat colour.
+export function speckleTexture(rng, base, blotches, size) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+  const x = cv.getContext('2d');
+  x.fillStyle = base; x.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++) {
+    x.fillStyle = blotches[Math.floor(rng() * blotches.length)];
+    x.globalAlpha = 0.12 + rng() * 0.25;
+    const r = 1 + rng() * (size || 7);
+    x.beginPath(); x.arc(rng() * 256, rng() * 256, r, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(10, 10);
+  return tex;
+}
+// Bark texture: vertical dark streaks on a brown base.
+function barkTexture(rng) {
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#6a4a2a'; x.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 46; i++) {
+    x.strokeStyle = rng() > 0.5 ? '#4a3018' : '#8a6a42';
+    x.globalAlpha = 0.35 + rng() * 0.4; x.lineWidth = 1 + rng() * 2.5;
+    const bx = rng() * 64;
+    x.beginPath(); x.moveTo(bx, 0); x.lineTo(bx + (rng() - 0.5) * 10, 128); x.stroke();
+  }
+  x.globalAlpha = 1;
+  return new THREE.CanvasTexture(cv);
+}
+
+// Terrain height at (x,z): the road's banked surface height near the track,
+// fading to flat ground 12-40 m away. The road has real elevation (dips to
+// -2.5 m), so a FLAT ground disc would bury the road and the karts in every
+// dip (v3 cover bug: the Esses sit at -2.25 m and the flat disc at -0.05 hid
+// the whole shot). The terrain follows the road instead.
+export function terrainHeightAt(arc, x, z) {
+  const S = arc.samples;
+  let best = 1e9, bi = 0;
+  for (let i = 0; i < S.length; i++) {
+    const dx = x - S[i][0], dz = z - S[i][1];
+    const d = dx * dx + dz * dz;
+    if (d < best) { best = d; bi = i; }
+  }
+  const d = Math.sqrt(best);
+  if (d > 40) return 0;
+  const s = (bi / S.length) * arc.length;
+  const pose = arc.poseAt(s, 0);
+  const lat = (x - S[bi][0]) * pose.nx + (z - S[bi][1]) * pose.nz;
+  const edge = pose.y + Math.max(-7, Math.min(7, lat)) * pose.bank;
+  const w = d <= 12 ? 1 : (40 - d) / 28;
+  return edge * w;
+}
+
+// Environment: ground, trees, ruins, windmill, stands, fences, clouds, sun.
+export function buildEnvironment(scene, arc, track, rng) {
+  const groundTex = speckleTexture(rng,
+    '#' + track.ground.toString(16).padStart(6, '0'),
+    track.id === 'magma' ? ['#2a1a16', '#5a3a28', '#ff6a1a', '#1a1210']
+      : track.id === 'sky' ? ['#9fd0f0', '#ffffff', '#6aa8d8', '#e8f8ff']
+      : ['#4a8a3a', '#6ab85a', '#3a7a32', '#8ac86a'],
+    track.id === 'magma' ? 5 : 7);
+  // Rolling terrain (not a flat disc): a 560 m plane displaced by
+  // terrainHeightAt, so the ground hugs the elevated/banked road and the
+  // world reads as hills and valleys instead of a tabletop.
+  const groundGeo = new THREE.PlaneGeometry(560, 560, 96, 96);
+  groundGeo.rotateX(-Math.PI / 2);
+  const gp = groundGeo.attributes.position;
+  for (let i = 0; i < gp.count; i++) {
+    gp.setY(i, terrainHeightAt(arc, gp.getX(i), gp.getZ(i)) - 0.05);
+  }
+  groundGeo.computeVertexNormals();
+  const ground = new THREE.Mesh(groundGeo,
+    new THREE.MeshLambertMaterial({ map: groundTex }));
+  ground.position.y = 0; ground.receiveShadow = true; scene.add(ground);
+  const barkTex = barkTexture(rng);
+  const barkMat = new THREE.MeshLambertMaterial({ map: barkTex });
+  const leafTex = speckleTexture(rng, '#2f7a3a', ['#1f5a2a', '#4aa84f', '#6ab85a', '#2a6a32'], 6);
+  // Trees: 3 variants per track — broadleaf + pine (Emerald), dead ember trees
+  // (Magma), pale cloud-trees + crystal spires (Sky). Trunks use the bark
+  // texture; canopies use the speckled leaf texture — never flat colour.
+  const roadPts = [];
+  for (let i = 0; i < arc.samples.length; i += 6) roadPts.push(arc.samples[i]);
+  const clearOfRoad = (x, z) => roadPts.every(([rx, rz]) => (x - rx) * (x - rx) + (z - rz) * (z - rz) > 169);
+  const trees = [];
+  const leafCols = track.id === 'magma' ? [0x3a2a1a, 0x4a2a12, 0x2a1a10]
+    : track.id === 'sky' ? [0xe8f4ff, 0xc8e4f8, 0xffffff] : [0x1f5a2a, 0x2f7a3a, 0x3a8a44, 0x4aa84f, 0x6ab85a];
+  for (let i = 0; i < 70; i++) {
+    let x = 0, z = 0, tries = 0;
+    do { const a = rng() * Math.PI * 2, r = 30 + rng() * 170; x = Math.cos(a) * r; z = Math.sin(a) * r; tries++; } while (!clearOfRoad(x, z) && tries < 4);
+    if (!clearOfRoad(x, z)) continue;
+    const s = 0.85 + rng() * 0.5;
+    const t = new THREE.Group();
+    const variant = Math.floor(rng() * 3);
+    if (track.id === 'magma') {
+      // Dead ember tree: bare dark trunk + 2-3 angled branches + glowing ember orbs.
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.5, 4.2, 8), mat(0x2a1a10));
+      trunk.position.y = 2.1; trunk.castShadow = true; t.add(trunk);
+      for (let b = 0; b < 3; b++) {
+        const br = cyl(0.06, 0.12, 1.8, 0x2a1a10, 0, 3.6 + b * 0.4, 0, 6);
+        br.rotation.z = (b - 1) * 0.9; br.position.x = (b - 1) * 0.7; t.add(br);
+      }
+      t.add(sph(0.22, 0xff6a1a, 0.7, 4.4, 0.3, { emissive: 0xff5a1a }));
+      t.add(sph(0.16, 0xffd23b, -0.6, 3.9, -0.2, { emissive: 0xff8a2a }));
+    } else if (variant === 1) {
+      // Pine: tapered trunk + 4 stacked flattened foliage tiers (speckled).
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.5, 3.0, 8), barkMat);
+      trunk.position.y = 1.5; trunk.castShadow = true; t.add(trunk);
+      const greens = track.id === 'sky' ? [0xd8ecff, 0xc8e4f8, 0xe8f4ff, 0xffffff] : [0x1f5a2a, 0x2f7a3a, 0x3a8a44, 0x4aa84f];
+      [[2.6, 2.9], [2.1, 4.0], [1.6, 5.0], [1.1, 5.9]].forEach(([r, y], k) => {
+        const tier = new THREE.Mesh(new THREE.ConeGeometry(r, 2.2, 10),
+          new THREE.MeshLambertMaterial({ map: leafTex, color: greens[k] }));
+        tier.position.y = y; tier.castShadow = true; t.add(tier);
+      });
+    } else {
+      // Broadleaf: bark trunk + 5 layered foliage blobs + bush, colour-varied.
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.55, 3.4, 8), barkMat);
+      trunk.position.y = 1.7; trunk.castShadow = true; t.add(trunk);
+      const g = [0x1f5a2a, 0x2f7a3a, 0x3a8a44, 0x4aa84f, 0x6ab85a];
+      [[0, 4.0, 0, 2.3, 0], [1.2, 5.0, 0.4, 1.7, 1], [-1.1, 4.9, -0.4, 1.6, 2], [0.4, 5.9, -0.3, 1.5, 3], [-0.5, 3.4, 0.5, 1.5, 0]].forEach(([bx, by, bz, br, gi]) => {
+        const blob = new THREE.Mesh(new THREE.SphereGeometry(br, 12, 9),
+          new THREE.MeshLambertMaterial({ map: leafTex, color: track.id === 'sky' ? leafCols[gi % 3] : g[gi] }));
+        blob.position.set(bx, by, bz); blob.castShadow = true; t.add(blob);
+      });
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8),
+        new THREE.MeshLambertMaterial({ map: leafTex, color: leafCols[1] }));
+      bush.position.set(1.4, 0.5, 0.6); t.add(bush);
+    }
+    t.scale.setScalar(s); t.position.set(x, terrainHeightAt(arc, x, z), z);
+    t.userData.tree = true; scene.add(t); trees.push(t);
+  }
+  scene.userData.trees = trees;
+  // Stone ruins: broken pillars + lintels with ivy-green caps, on the terrain.
+  for (let i = 0; i < 14; i++) {
+    const s = (i / 14) * arc.length + 12;
+    const pose = arc.poseAt(s, (i % 2 ? 13 : -13));
+    const gy = terrainHeightAt(arc, pose.x, pose.z);
+    const h = 3 + rng() * 4;
+    scene.add(box(1.4, h, 1.4, 0x9a8a72, pose.x, gy + h / 2, pose.z));
+    scene.add(box(1.7, 0.4, 1.7, 0x2f7a3a, pose.x, gy + h + 0.2, pose.z));
+    if (i % 2 === 0) { const l = box(3.4, 0.7, 1.2, 0x8a7a62, pose.x + 1.6, gy + h + 0.6, pose.z); l.rotation.z = 0.12; scene.add(l); }
+    const fb = box(1.2, 0.9, 1.2, 0x9a8a72, pose.x + 2.2, gy + 0.45, pose.z + 1.4); fb.rotation.y = rng() * 1.2; scene.add(fb);
+  }
+  // Windmill landmark (Emerald) / chimneys (Magma) / spires (Sky).
+  const lm = arc.poseAt(arc.length * 0.3, 26);
+  const lmY = terrainHeightAt(arc, lm.x, lm.z);
+  if (track.id === 'emerald') {
+    const wm = new THREE.Group();
+    wm.add(cyl(2.2, 3.2, 12, 0xd8c8a8, 0, 6, 0));
+    wm.add(cone(3.0, 3.5, 0x8a4a2a, 0, 13.5, 0));
+    const blades = new THREE.Group();
+    for (let b = 0; b < 4; b++) {
+      const bl = box(0.5, 6.5, 0.12, 0xf5f2e8, 0, 3.2, 0);
+      const holder = new THREE.Group(); holder.rotation.z = (b * Math.PI) / 2; holder.add(bl); blades.add(holder);
+    }
+    blades.position.set(0, 10, 2.6); wm.add(blades); wm.userData.blades = blades;
+    wm.position.set(lm.x, lmY, lm.z); scene.add(wm); scene.userData.windmill = wm;
+  } else if (track.id === 'magma') {
+    for (let k = 0; k < 3; k++) {
+      scene.add(cyl(1.6, 2.2, 14 + k * 3, 0x5a3a3a, lm.x + k * 7 - 7, lmY + 7 + k * 1.5, lm.z));
+      scene.add(sph(1.8, 0xff6a1a, lm.x + k * 7 - 7, lmY + 15 + k * 3, lm.z, { emissive: 0xff5a1a }));
+    }
+  } else {
+    for (let k = 0; k < 4; k++) {
+      const sp = cone(2.2, 16 + k * 2, 0xffd23b, lm.x + k * 6 - 9, lmY + 8 + k, lm.z);
+      scene.add(sp);
+    }
+  }
+  // Grandstands: stepped benches + crowd dots + flags.
+  for (let i = 0; i < 6; i++) {
+    const s = (i / 6) * arc.length + 30;
+    const pose = arc.poseAt(s, 16);
+    const st = new THREE.Group();
+    for (let r = 0; r < 3; r++) st.add(box(14, 1.1, 2.2, [0x8a3a3a, 0x3a5a8a, 0xd8c8a8][r], 0, 0.55 + r * 1.1, -r * 2.2));
+    for (let cix = 0; cix < 10; cix++) st.add(sph(0.32, [0xff5a3b, 0x3fb8ff, 0xffd23b, 0x7ae83b][(i + cix) % 4], -6 + cix * 1.35, 2.0 + (cix % 3) * 1.1, -0.5));
+    st.position.set(pose.x, terrainHeightAt(arc, pose.x, pose.z), pose.z); st.rotation.y = pose.heading; scene.add(st);
+  }
+  // Wooden fences + bushes + flowers hugging the road, so the frame is never empty.
+  for (let i = 0; i < arc.samples.length; i += 8) {
+    const s = (i / arc.samples.length) * arc.length;
+    const pose = arc.poseAt(s, 0);
+    [-10.5, 10.5].forEach((lat) => {
+      const p = arc.poseAt(s, lat);
+      const post = box(0.28, 1.1, 0.28, 0x7a5a34, p.x, terrainHeightAt(arc, p.x, p.z) + 0.55, p.z);
+      post.rotation.y = pose.heading; scene.add(post);
+    });
+    if (i % 16 === 0) {
+      const bush = new THREE.Group();
+      bush.add(sph(0.9, 0x2f7a3a, 0, 0.5, 0));
+      bush.add(sph(0.6, 0x3a8a44, 0.6, 0.7, 0.2));
+      bush.add(sph(0.55, 0x2a6a32, -0.55, 0.65, -0.2));
+      const bp = arc.poseAt(s, (i % 32 === 0 ? 12.5 : -12.5));
+      bush.position.set(bp.x, terrainHeightAt(arc, bp.x, bp.z), bp.z); scene.add(bush);
+      // Flower tuft: 3 small bright blooms on green stems.
+      [0xff5a8a, 0xffd23b, 0xffffff].forEach((fc, fi) => {
+        const fp = arc.poseAt(s + 2 + fi, (i % 32 === 0 ? -11 : 11));
+        const fy = terrainHeightAt(arc, fp.x, fp.z);
+        scene.add(cyl(0.04, 0.04, 0.5, 0x2f7a3a, fp.x, fy + 0.25, fp.z));
+        scene.add(sph(0.16, fc, fp.x, fy + 0.55, fp.z));
+      });
+    }
+  }
+  // Clouds: layered white puffs with a shaded underside + elongated drifters.
+  const clouds = [];
+  for (let i = 0; i < 10; i++) {
+    const cl = new THREE.Group();
+    cl.add(ell(4, 2.2, 2.6, 0xffffff, 0, 0, 0, { transparent: true, opacity: 0.9 }));
+    cl.add(ell(3, 1.8, 2.2, 0xffffff, 4, 0.5, 0, { transparent: true, opacity: 0.9 }));
+    cl.add(ell(2.6, 1.6, 2, 0xffffff, -4, 0.4, 0.5, { transparent: true, opacity: 0.9 }));
+    cl.add(ell(4.4, 1.2, 2.4, 0xc8d8e8, 0, -1.1, 0, { transparent: true, opacity: 0.55 })); // shaded belly
+    cl.position.set((rng() - 0.5) * 320, 42 + rng() * 18, (rng() - 0.5) * 320);
+    scene.add(cl); clouds.push(cl);
+  }
+  // 3 big low clouds near the home straight, so the cover sky is never empty.
+  for (let i = 0; i < 3; i++) {
+    const cl = new THREE.Group();
+    cl.add(ell(7, 3, 3.4, 0xffffff, 0, 0, 0, { transparent: true, opacity: 0.92 }));
+    cl.add(ell(5.2, 2.4, 2.8, 0xffffff, 6.5, 0.8, 1, { transparent: true, opacity: 0.92 }));
+    cl.add(ell(4.4, 2, 2.4, 0xffffff, -6.5, 0.6, -0.5, { transparent: true, opacity: 0.92 }));
+    cl.add(ell(7.5, 1.6, 3.2, 0xc8d8e8, 0, -1.6, 0, { transparent: true, opacity: 0.5 }));
+    const a = rng() * Math.PI * 2;
+    cl.position.set(Math.cos(a) * 90, 32 + rng() * 6, Math.sin(a) * 90);
+    scene.add(cl); clouds.push(cl);
+  }
+  scene.userData.clouds = clouds;
+  // Sun: bright disc + directional light with shadows.
+  const sun = sph(6, 0xffe9a8, 120, 70, -140, { emissive: 0xffd23b });
+  scene.add(sun);
+  const light = new THREE.DirectionalLight(0xfff2d8, 1.15);
+  light.position.set(90, 120, 40); light.castShadow = true;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.camera.left = -120; light.shadow.camera.right = 120;
+  light.shadow.camera.top = 120; light.shadow.camera.bottom = -120;
+  scene.add(light);
+  scene.add(new THREE.AmbientLight(0xbfd8ff, 0.55));
+  scene.add(new THREE.HemisphereLight(0xffd9a0, 0x5da24a, 0.5)); // warm golden-hour sky bounce
+}

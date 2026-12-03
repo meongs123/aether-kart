@@ -141,15 +141,16 @@ export function buildPodiumGroup(podiumChars, seed) {
     m.castShadow = true; m.receiveShadow = true; return m;
   };
   // Tiers: 2nd left, 1st centre (tallest), 3rd right. Tops are gold/silver/bronze.
-  // Narrow (2.6 m) so the whole podium fits left of the recap panel.
+  // Narrow (2.3 m tiers, 4.6 m span) so the whole podium fits left of the
+  // recap panel (v3: the 2.6 m tiers pushed 3rd place under the panel).
   const tiers = [
-    { x: -2.6, h: 1.8, top: 0xd8d8e0, plate: ['2nd', '#c8c8d0', '#1a1a1a'], ch: podiumChars[1] },
+    { x: -2.3, h: 1.8, top: 0xd8d8e0, plate: ['2nd', '#c8c8d0', '#1a1a1a'], ch: podiumChars[1] },
     { x: 0, h: 2.8, top: 0xffd23b, plate: ['1st', '#ffd23b', '#1a1a1a'], ch: podiumChars[0] },
-    { x: 2.6, h: 1.3, top: 0xc87a2a, plate: ['3rd', '#c87a2a', '#ffffff'], ch: podiumChars[2] },
+    { x: 2.3, h: 1.3, top: 0xc87a2a, plate: ['3rd', '#c87a2a', '#ffffff'], ch: podiumChars[2] },
   ];
   tiers.forEach((t) => {
-    const base = stone(2.6, t.h, 2.4, 0x8a8a92); base.position.set(t.x, t.h / 2, 0); g.add(base);
-    const slab = stone(2.8, 0.22, 2.6, t.top); slab.position.set(t.x, t.h + 0.11, 0); g.add(slab);
+    const base = stone(2.3, t.h, 2.4, 0x8a8a92); base.position.set(t.x, t.h / 2, 0); g.add(base);
+    const slab = stone(2.5, 0.22, 2.6, t.top); slab.position.set(t.x, t.h + 0.11, 0); g.add(slab);
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1),
       new THREE.MeshBasicMaterial({ map: rankPlate(t.plate[0], t.plate[1], t.plate[2]) }));
     plate.position.set(t.x, t.h / 2, 1.21); g.add(plate);
@@ -161,19 +162,21 @@ export function buildPodiumGroup(podiumChars, seed) {
       g.add(fig);
     }
   });
-  // Gold trophy cup above the winner's head (bowl + stem + base + handles).
+  // Gold trophy cup HIGH above the winner's head (bowl y 6.5: the v2 trophy
+  // at 5.6 sat at head height and hid behind the tree canopy behind the podium).
   const gold = new THREE.MeshPhongMaterial({ color: 0xffd23b, shininess: 130, emissive: 0x664400 });
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.3, 0.7, 16), gold);
-  bowl.position.set(0, 5.6, 0.1); g.add(bowl);
+  bowl.position.set(0, 6.5, 0.1); g.add(bowl);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 10), gold);
-  stem.position.set(0, 4.9, 0.1); g.add(stem);
+  stem.position.set(0, 5.8, 0.1); g.add(stem);
   const tbase = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.7), gold);
-  tbase.position.set(0, 4.45, 0.1); g.add(tbase);
+  tbase.position.set(0, 5.35, 0.1); g.add(tbase);
   [-1, 1].forEach((s) => {
     const h = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 16), gold);
-    h.position.set(s * 0.62, 5.5, 0.1); g.add(h);
+    h.position.set(s * 0.62, 6.4, 0.1); g.add(h);
   });
-  // Winner's kart, repainted gold, parked in front of the podium.
+  // Winner's kart, repainted gold, parked to the RIGHT of the podium, angled —
+  // v2 parked it dead-centre in front, hiding the 1st-place driver's legs.
   if (podiumChars[0]) {
     const k = buildKartMesh(podiumChars[0]);
     k.group.traverse((o) => {
@@ -181,22 +184,29 @@ export function buildPodiumGroup(podiumChars, seed) {
         o.material.color.setHex(0xffd23b);
       }
     });
-    k.group.position.set(0, 0, 4.2); k.group.rotation.y = 0.15; g.add(k.group);
+    k.group.position.set(4.9, 0, 3.0); k.group.rotation.y = -0.7; g.add(k.group);
   }
-  // Fireworks: 3 bursts (gold / red / blue) of glowing spheres above the podium.
+  // Fireworks: 3 RADIAL bursts (gold / red / blue) — 12 streak cones pointing
+  // out from a bright core + a few sparks, so they read as bursts, not
+  // scattered balls (v2 defect #5).
   const burstCols = [0xffd23b, 0xff5a3b, 0x3fb8ff];
   burstCols.forEach((col, bi) => {
     const b = new THREE.Group();
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.4, 10, 8),
       new THREE.MeshBasicMaterial({ color: 0xffffff }));
     b.add(core);
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 12; i++) {
       const th = rng() * Math.PI * 2, ph = rng() * Math.PI;
-      const r = 2.0 + rng() * 1.2;
-      const s = new THREE.Mesh(new THREE.SphereGeometry(0.28 + rng() * 0.18, 8, 6),
+      const dir = new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+      const streak = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.7, 5),
         new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffffff : col }));
-      s.position.set(Math.sin(ph) * Math.cos(th) * r, Math.cos(ph) * r * 0.8, Math.sin(ph) * Math.sin(th) * r);
-      b.add(s);
+      streak.position.copy(dir).multiplyScalar(1.9);
+      streak.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      b.add(streak);
+      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6),
+        new THREE.MeshBasicMaterial({ color: col }));
+      spark.position.copy(dir).multiplyScalar(3.0 + rng() * 0.7);
+      b.add(spark);
     }
     b.position.set([-4.5, 0, 4.5][bi], 9.5 + bi * 1.4, -1.5);
     g.add(b);

@@ -1,7 +1,14 @@
 {
   "p2box": {
-    "text": "P2 DEMON — P6  LAP 1/3  —  0 KM/H",
-    "display": "block"
+    "text": "P2 DEMON — P1  LAP 1/3  —  159 KM/H",
+    "display": "block",
+    "countdown": ""
   },
+  "p2boxBefore": {
+    "text": "P2 DEMON — P1  LAP 1/3  —  159 KM/H",
+    "display": "block",
+    "countdown": ""
+  },
+  "paused": false,
   "errors": []
 }

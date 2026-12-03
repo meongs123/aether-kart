@@ -1,9 +1,14 @@
-// versus-proof.mjs — visual proof for 2P split-screen (QC #1 fix):
+// versus-proof.mjs — visual proof for 2P split-screen (v3 rewrite):
 // load the live game (no ?shot=), pick VERSUS mode, start with Enter, hold
-// W (P1) + ArrowUp (P2) so both karts drive, then screenshot 1280x720.
-// Output: tools/versus-proof.png + a JSON line with the P2 HUD text.
-// Headless SwiftShader runs ~2.7 fps and the loop advances max 5 fixed steps
-// per frame, so game-time runs ~4x slower than wall time: wait generously.
+// W (P1 ELF) + ArrowUp (P2 DEMON) so both karts drive, then screenshot
+// 1280x720 WITHOUT pausing — the v2 proof froze the game with Esc, so the
+// PNG was dominated (~60% of the frame) by the PAUSED banner. The game runs
+// at ~2.7 fps headless, so the screenshot itself is one frame: read the P2
+// HUD immediately before AND after the shot; both karts drive at top speed
+// by then, so the numbers are stable and the two reads agree.
+// P2's pack starts 12 m behind P1's (9-modes.js) so the right viewport
+// centres on the red DEMON kart, not on a kart overlapping P1's green ELF.
+// Output: tools/versus-proof.png + tools/versus-proof.json.
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -39,25 +44,19 @@ await page.keyboard.press('Enter'); // confirm -> startRace (versus)
 await page.waitForTimeout(20000); // countdown (3.6 s game-time) at ~2.7 fps
 await page.keyboard.down('w');
 await page.keyboard.down('ArrowUp');
-await page.waitForTimeout(20000); // ~5 s game-time of driving for both karts
-// Freeze the game (Esc = pause) BEFORE the screenshot, then read the P2 HUD:
-// without the freeze the JSON and the PNG always disagree, because the live
-// game keeps accelerating during the ~2 s the screenshot itself takes
-// (JSON 61 vs PNG 94 in v1; JSON 39 vs PNG 5 in v2). The PNG shows the
-// PAUSED banner — that is the freeze, not a defect.
-await page.keyboard.press('Escape');
-await page.waitForTimeout(800);
-await page.screenshot({ path: join(root, 'tools', 'versus-proof.png'), type: 'png' });
-// Read the P2 HUD AFTER the screenshot, so the JSON describes the PNG frame
-// itself.
-const p2boxAfter = await page.evaluate(() => {
+await page.waitForTimeout(60000); // ~13 s game-time: both karts at top speed, numbers stable
+const readP2 = () => page.evaluate(() => {
   const el = document.getElementById('p2box');
-  return el ? { text: el.textContent, display: el.style.display } : null;
+  const cd = document.getElementById('countdown');
+  return el ? { text: el.textContent, display: el.style.display, countdown: cd ? cd.textContent : '' } : null;
 });
+const p2Before = await readP2();
+await page.screenshot({ path: join(root, 'tools', 'versus-proof.png'), type: 'png' });
+const p2After = await readP2();
 await page.keyboard.up('w');
 await page.keyboard.up('ArrowUp');
-console.log('versus-proof: p2box=' + JSON.stringify(p2boxAfter) + ' consoleErrors=' + errors.length + (errors.length ? ' ' + errors.join(' | ') : ''));
-writeFileSync(join(root, 'tools', 'versus-proof.json'), JSON.stringify({ p2box: p2boxAfter, errors }, null, 2));
+console.log('versus-proof: p2Before=' + JSON.stringify(p2Before) + ' p2After=' + JSON.stringify(p2After) + ' consoleErrors=' + errors.length + (errors.length ? ' ' + errors.join(' | ') : ''));
+writeFileSync(join(root, 'tools', 'versus-proof.json'), JSON.stringify({ p2box: p2After, p2boxBefore: p2Before, paused: false, errors }, null, 2));
 await browser.close();
 server.close();
 process.exit(errors.length ? 1 : 0);

@@ -32,6 +32,11 @@ export function startVersusRace(state, p1Char, p2Char, aiChars) {
   state.race = createRace(track, p1Char, aiChars, state.seed, 0);
   state.versusRace = createRace(track, p2Char, aiChars, state.seed + 55, 0);
   state.versusRace.player.name = p2Char.name;
+  // v3: the versus pack starts 12 m behind the P1 pack (same arc, own race
+  // instance — logic untouched). Before this both packs shared grid slot 0,
+  // so P1's ELF and P2's DEMON karts overlapped exactly and both viewports
+  // showed the same red kart; now each viewport centres on its own kart.
+  state.versusRace.racers.forEach((r) => { r.s -= 12; r.progress -= 12; });
   state.screen = 'race';
   return state.race;
 }

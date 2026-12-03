@@ -16,6 +16,7 @@ import { createCameraController, setCameraMode, cycleCameraMode, updateCamera, c
 import { stageShot } from './shots.js';
 import { buildKartMesh } from './3-kartBuilder.js';
 import { buildPodiumGroup, applyDuskSky } from './11-visuals.js';
+import { terrainHeightAt } from './3b-environment.js';
 
 const params = new URLSearchParams(location.search);
 const seed = parseInt(params.get('seed') || String(CONFIG.seed), 10) || CONFIG.seed;
@@ -182,7 +183,7 @@ function step(dt) {
 
 function poseFor(race, kartState) {
   const pose = race.arc.poseAt(kartState.s, kartState.lateral);
-  return { x: pose.x, z: pose.z, heading: pose.heading, tx: pose.tx, tz: pose.tz, nx: pose.nx, nz: pose.nz, speed: kartState.speed, driftYaw: kartState.driftYaw || 0, boostTime: kartState.boostTime, steer: kartState.steer };
+  return { x: pose.x, z: pose.z, y: pose.y, bank: pose.bank, heading: pose.heading, tx: pose.tx, tz: pose.tz, nx: pose.nx, nz: pose.nz, speed: kartState.speed, driftYaw: kartState.driftYaw || 0, boostTime: kartState.boostTime, steer: kartState.steer };
 }
 
 function render(dt) {
@@ -266,11 +267,19 @@ function stageAndSignal() {
     const startPose = race.arc.poseAt(6, 0);
     const px = startPose.x + startPose.nx * 20 + startPose.tx * 10;
     const pz = startPose.z + startPose.nz * 20 + startPose.tz * 10;
+    // Clear trees near the podium (v3: a seeded tree stood directly behind
+    // the podium and its canopy swallowed the gold trophy in the v2 shot).
+    (built.scene.userData.trees || []).forEach((t) => {
+      if (Math.hypot(t.position.x - px, t.position.z - pz) < 14) built.scene.remove(t);
+    });
     const podiumChars = shot.podium.map((n) => characterById(String(n).toLowerCase()));
     const podiumGroup = buildPodiumGroup(podiumChars, seed);
-    podiumGroup.position.set(px, 0, pz);
-    const camX = px - startPose.nx * 18 - startPose.tx * 4;
-    const camZ = pz - startPose.nz * 18 - startPose.tz * 4;
+    // Podium sits on the rolling terrain (v3: flat y=0 would bury it where
+    // the terrain rises toward the road).
+    const podiumY = terrainHeightAt(race.arc, px, pz);
+    podiumGroup.position.set(px, podiumY, pz);
+    const camX = px - startPose.nx * 17 - startPose.tx * 2;
+    const camZ = pz - startPose.nz * 17 - startPose.tz * 2;
     podiumGroup.rotation.y = Math.atan2(camX - px, camZ - pz);
     built.scene.add(podiumGroup);
     applyDuskSky(built.scene);
@@ -280,7 +289,14 @@ function stageAndSignal() {
       if (o.material) { o.material.color.setHex(0x2a2a4a); o.material.opacity = 0.55; }
     }));
     built.karts.forEach((k) => { k.group.visible = false; });
-    state.podiumCam = { x: camX, y: 5.5, z: camZ, lx: px - startPose.nx * 1, ly: 2.2, lz: pz - startPose.nz * 1 };
+    // Look 2.5 m toward the podium's 3rd-place side (local +X): the whole
+    // podium shifts left in frame, so 3rd place clears the recap panel (v3).
+    // Recap panel also narrowed in index.html (460 -> 400 px).
+    const lx = Math.cos(podiumGroup.rotation.y), lz = -Math.sin(podiumGroup.rotation.y);
+    // Camera stands on the terrain too (its y follows the ground at the
+    // camera spot, +6 m up), and looks at the podium top.
+    const camY = terrainHeightAt(race.arc, camX, camZ) + 5.0;
+    state.podiumCam = { x: camX, y: camY, z: camZ, lx: px + lx * 2.5, ly: podiumY + 2.6, lz: pz + lz * 2.5 };
     showTrophy(hud, shot.cup, shot.coins, shot.podium);
   } else {
     state.race = shot.race; state.screen = 'race';
