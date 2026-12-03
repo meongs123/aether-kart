@@ -4,10 +4,6 @@
 function mat(color, opts) {
   return new THREE.MeshLambertMaterial(Object.assign({ color }, opts || {}));
 }
-function box(w, h, d, color, x, y, z, opts) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
-  m.position.set(x, y, z); m.castShadow = true; return m;
-}
 function cyl(rt, rb, h, color, x, y, z, seg) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 12), mat(color));
   m.position.set(x, y, z); m.castShadow = true; return m;
@@ -154,7 +150,7 @@ export function buildEnvironment(scene, arc, track, rng) {
     let x = 0, z = 0, tries = 0;
     do { const a = rng() * Math.PI * 2, r = 30 + rng() * 170; x = Math.cos(a) * r; z = Math.sin(a) * r; tries++; } while (!clearOfRoad(x, z) && tries < 4);
     if (!clearOfRoad(x, z)) continue;
-    const s = 0.85 + rng() * 0.5;
+    const s = 0.75 + rng() * 0.75; // wider size range: no two trees share one silhouette
     const t = new THREE.Group();
     const variant = Math.floor(rng() * 3);
     if (track.id === 'magma') {
@@ -177,6 +173,18 @@ export function buildEnvironment(scene, arc, track, rng) {
           new THREE.MeshLambertMaterial({ map: leafTex, color: greens[k] }));
         tier.position.y = y; tier.castShadow = true; t.add(tier);
       });
+    } else if (variant === 2) {
+      // Spreading oak (v3c, new 3rd broadleaf variant): short thick trunk
+      // splitting into 3 limbs + a wide flat canopy of small clustered
+      // blobs + a base bush — a different silhouette from tall broadleaf
+      // and pine, and the trunk is never bare.
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 2.2, 8), barkMat);
+      trunk.position.y = 1.1; trunk.castShadow = true; t.add(trunk);
+      [-0.9, 0, 0.9].forEach((a, k) => { const br = cyl(0.09, 0.16, 1.9, 0x6a4a2a, Math.sin(a) * 0.9, 2.8, Math.cos(a) * 0.4, 6); br.rotation.z = a * 0.55; br.rotation.x = (k - 1) * 0.25; t.add(br); });
+      const og = [0x2f7a3a, 0x3a8a44, 0x4aa84f, 0x1f5a2a];
+      for (let k = 0; k < 7; k++) { const an = (k / 7) * Math.PI * 2; t.add(ell(1.3 + rng() * 0.5, 0.7 + rng() * 0.3, 1.1 + rng() * 0.4, track.id === 'sky' ? leafCols[k % 3] : og[k % 4], Math.cos(an) * 1.6, 3.6 + rng() * 0.7, Math.sin(an) * 1.3, { map: leafTex })); }
+      t.add(ell(1.8, 0.9, 1.5, track.id === 'sky' ? leafCols[0] : og[1], 0, 4.1, 0, { map: leafTex }));
+      t.add(ell(1.0, 0.55, 0.8, track.id === 'sky' ? leafCols[1] : og[0], -1.2, 0.45, 0.5, { map: leafTex }));
     } else {
       // Broadleaf: bark trunk + flattened overlapping canopy ellipsoids
       // (v3b: 5 round spheres read as ball-on-cylinder from the chase cam —
@@ -184,6 +192,8 @@ export function buildEnvironment(scene, arc, track, rng) {
       // layered canopy) + a squashed bush, colour-varied.
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.55, 3.4, 8), barkMat);
       trunk.position.y = 1.7; trunk.castShadow = true; t.add(trunk);
+      // v3c: bare cylinder trunks read as poles — 2 limbs reach into the canopy.
+      [-0.7, 0.7].forEach((a) => { const br = cyl(0.08, 0.14, 1.8, 0x6a4a2a, a * 0.8, 3.4, 0.2, 6); br.rotation.z = a * 0.6; t.add(br); });
       const g = [0x1f5a2a, 0x2f7a3a, 0x3a8a44, 0x4aa84f, 0x6ab85a];
       [[0, 4.2, 0, 2.5, 1.5, 2.2, 0], [1.3, 5.0, 0.5, 1.8, 1.2, 1.6, 1], [-1.2, 4.9, -0.5, 1.7, 1.15, 1.5, 2], [0.5, 5.9, -0.4, 1.4, 0.95, 1.3, 3], [-0.6, 3.5, 0.6, 1.3, 0.9, 1.2, 0]].forEach(([bx, by, bz, rx, ry, rz, gi]) => {
         const blob = ell(rx, ry, rz, track.id === 'sky' ? leafCols[gi % 3] : g[gi],
@@ -202,10 +212,12 @@ export function buildEnvironment(scene, arc, track, rng) {
     const pose = arc.poseAt(s, (i % 2 ? 13 : -13));
     const gy = terrainHeightAt(arc, pose.x, pose.z);
     const h = 3 + rng() * 4;
-    scene.add(box(1.4, h, 1.4, 0x9a8a72, pose.x, gy + h / 2, pose.z));
-    scene.add(box(1.7, 0.4, 1.7, 0x2f7a3a, pose.x, gy + h + 0.2, pose.z));
-    if (i % 2 === 0) { const l = box(3.4, 0.7, 1.2, 0x8a7a62, pose.x + 1.6, gy + h + 0.6, pose.z); l.rotation.z = 0.12; scene.add(l); }
-    const fb = box(1.2, 0.9, 1.2, 0x9a8a72, pose.x + 2.2, gy + 0.45, pose.z + 1.4); fb.rotation.y = rng() * 1.2; scene.add(fb);
+    // Stone ruins, fully rounded (v3c: the old box pillars + lintels were
+    // stacked slabs): turned pillar + moss dome cap + a round fallen beam.
+    const pil = cyl(0.55, 0.75, h, 0x9a8a72, pose.x, gy + h / 2, pose.z, 12); scene.add(pil);
+    scene.add(ell(0.85, 0.35, 0.85, 0x2f7a3a, pose.x, gy + h + 0.15, pose.z));
+    if (i % 2 === 0) { const l = cyl(0.35, 0.35, 3.4, 0x8a7a62, pose.x + 1.6, gy + h + 0.6, pose.z, 10); l.rotation.z = Math.PI / 2 + 0.12; scene.add(l); }
+    const fb = ell(0.9, 0.55, 0.7, 0x9a8a72, pose.x + 2.2, gy + 0.45, pose.z + 1.4); fb.rotation.y = rng() * 1.2; scene.add(fb);
   }
   // Windmill landmark (Emerald) / chimneys (Magma) / spires (Sky).
   const lm = arc.poseAt(arc.length * 0.3, 26);
@@ -216,7 +228,7 @@ export function buildEnvironment(scene, arc, track, rng) {
     wm.add(cone(3.0, 3.5, 0x8a4a2a, 0, 13.5, 0));
     const blades = new THREE.Group();
     for (let b = 0; b < 4; b++) {
-      const bl = box(0.5, 6.5, 0.12, 0xf5f2e8, 0, 3.2, 0);
+      const bl = ell(0.32, 3.2, 0.09, 0xf5f2e8, 0, 3.2, 0); // rounded blade, not a slab
       const holder = new THREE.Group(); holder.rotation.z = (b * Math.PI) / 2; holder.add(bl); blades.add(holder);
     }
     blades.position.set(0, 10, 2.6); wm.add(blades); wm.userData.blades = blades;
@@ -237,7 +249,13 @@ export function buildEnvironment(scene, arc, track, rng) {
     const s = (i / 6) * arc.length + 30;
     const pose = arc.poseAt(s, 16);
     const st = new THREE.Group();
-    for (let r = 0; r < 3; r++) st.add(box(14, 1.1, 2.2, [0x8a3a3a, 0x3a5a8a, 0xd8c8a8][r], 0, 0.55 + r * 1.1, -r * 2.2));
+    // Grandstands: rounded terrace benches (v3c: the old stacked box slabs).
+    // Flattened cylinders along X: round profile, flat ends; scale.x flattens
+    // the LOCAL X axis, which the z-rotation maps to world vertical.
+    for (let r = 0; r < 3; r++) {
+      const bn = cyl(1.1, 1.1, 14, [0x8a3a3a, 0x3a5a8a, 0xd8c8a8][r], 0, 0.55 + r * 1.1, -r * 2.2, 14);
+      bn.rotation.z = Math.PI / 2; bn.scale.x = 0.5; st.add(bn);
+    }
     for (let cix = 0; cix < 10; cix++) st.add(sph(0.32, [0xff5a3b, 0x3fb8ff, 0xffd23b, 0x7ae83b][(i + cix) % 4], -6 + cix * 1.35, 2.0 + (cix % 3) * 1.1, -0.5));
     st.position.set(pose.x, terrainHeightAt(arc, pose.x, pose.z), pose.z); st.rotation.y = pose.heading; scene.add(st);
   }
@@ -247,8 +265,9 @@ export function buildEnvironment(scene, arc, track, rng) {
     const pose = arc.poseAt(s, 0);
     [-10.5, 10.5].forEach((lat) => {
       const p = arc.poseAt(s, lat);
-      const post = box(0.28, 1.1, 0.28, 0x7a5a34, p.x, terrainHeightAt(arc, p.x, p.z) + 0.55, p.z);
-      post.rotation.y = pose.heading; scene.add(post);
+      const py = terrainHeightAt(arc, p.x, p.z);
+      scene.add(cyl(0.13, 0.16, 1.1, 0x7a5a34, p.x, py + 0.55, p.z, 8)); // round post
+      scene.add(sph(0.15, 0x8a6a42, p.x, py + 1.12, p.z)); // ball top, no flat cap
     });
     if (i % 16 === 0) {
       // Roadside bush: 3 squashed overlapping ellipsoids (v3b: round spheres
@@ -280,27 +299,38 @@ export function buildEnvironment(scene, arc, track, rng) {
       }
     }
   }
-  // Clouds: layered white puffs with a shaded underside + elongated drifters.
+  // Clouds: layered puffs with a warm golden-hour belly (v3c: the old
+  // cool-grey belly + pure-white puffs read as flat noon clouds) + long
+  // thin streak clouds low on the horizon — layered, never plain blobs.
   const clouds = [];
   for (let i = 0; i < 10; i++) {
     const cl = new THREE.Group();
-    cl.add(ell(4, 2.2, 2.6, 0xffffff, 0, 0, 0, { transparent: true, opacity: 0.9 }));
-    cl.add(ell(3, 1.8, 2.2, 0xffffff, 4, 0.5, 0, { transparent: true, opacity: 0.9 }));
-    cl.add(ell(2.6, 1.6, 2, 0xffffff, -4, 0.4, 0.5, { transparent: true, opacity: 0.9 }));
-    cl.add(ell(4.4, 1.2, 2.4, 0xc8d8e8, 0, -1.1, 0, { transparent: true, opacity: 0.55 })); // shaded belly
+    cl.add(ell(4, 2.2, 2.6, 0xfff0d0, 0, 0, 0, { transparent: true, opacity: 0.9 }));
+    cl.add(ell(3, 1.8, 2.2, 0xfff0d0, 4, 0.5, 0, { transparent: true, opacity: 0.9 }));
+    cl.add(ell(2.6, 1.6, 2, 0xfff0d0, -4, 0.4, 0.5, { transparent: true, opacity: 0.9 }));
+    cl.add(ell(4.4, 1.2, 2.4, 0xe8b088, 0, -1.1, 0, { transparent: true, opacity: 0.55 })); // warm belly
     cl.position.set((rng() - 0.5) * 320, 42 + rng() * 18, (rng() - 0.5) * 320);
     scene.add(cl); clouds.push(cl);
   }
   // 3 big low clouds near the home straight, so the cover sky is never empty.
   for (let i = 0; i < 3; i++) {
     const cl = new THREE.Group();
-    cl.add(ell(7, 3, 3.4, 0xffffff, 0, 0, 0, { transparent: true, opacity: 0.92 }));
-    cl.add(ell(5.2, 2.4, 2.8, 0xffffff, 6.5, 0.8, 1, { transparent: true, opacity: 0.92 }));
-    cl.add(ell(4.4, 2, 2.4, 0xffffff, -6.5, 0.6, -0.5, { transparent: true, opacity: 0.92 }));
-    cl.add(ell(7.5, 1.6, 3.2, 0xc8d8e8, 0, -1.6, 0, { transparent: true, opacity: 0.5 }));
+    cl.add(ell(7, 3, 3.4, 0xfff0d0, 0, 0, 0, { transparent: true, opacity: 0.92 }));
+    cl.add(ell(5.2, 2.4, 2.8, 0xfff0d0, 6.5, 0.8, 1, { transparent: true, opacity: 0.92 }));
+    cl.add(ell(4.4, 2, 2.4, 0xfff0d0, -6.5, 0.6, -0.5, { transparent: true, opacity: 0.92 }));
+    cl.add(ell(7.5, 1.6, 3.2, 0xe8b088, 0, -1.6, 0, { transparent: true, opacity: 0.5 }));
     const a = rng() * Math.PI * 2;
     cl.position.set(Math.cos(a) * 90, 32 + rng() * 6, Math.sin(a) * 90);
     scene.add(cl); clouds.push(cl);
+  }
+  // Golden-hour streak clouds: long thin warm bands low on the horizon.
+  for (let i = 0; i < 4; i++) {
+    const st = new THREE.Group();
+    st.add(ell(14 + rng() * 8, 0.9, 2.2, 0xffc890, 0, 0, 0, { transparent: true, opacity: 0.65 }));
+    st.add(ell(9 + rng() * 5, 0.7, 1.8, 0xffe0b0, 3, 0.5, 0, { transparent: true, opacity: 0.6 }));
+    const a = rng() * Math.PI * 2;
+    st.position.set(Math.cos(a) * 150, 20 + rng() * 8, Math.sin(a) * 150);
+    st.rotation.y = rng() * Math.PI; scene.add(st); clouds.push(st);
   }
   scene.userData.clouds = clouds;
   // Sun: bright disc + directional light with shadows.

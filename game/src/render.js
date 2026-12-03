@@ -24,15 +24,17 @@ export function createRenderer(canvas) {
 export function buildScene(race, extraRace) {
   const scene = new THREE.Scene();
   const track = race.track;
-  // Golden-hour sky: blue up top, a wide warm gold band, orange at the horizon.
-  // The gold must dominate the lower half — a thin horizon strip reads as noon.
+  // Golden-hour sky (v3c: the old gradient kept pale blue over the top 2/3
+  // and read as noon). The zenith is deepened toward dusk indigo and the
+  // warm gold band starts high, so gold dominates the lower ~2/3 of the sky.
   const skyCv = document.createElement('canvas'); skyCv.width = 16; skyCv.height = 512;
   const sctx = skyCv.getContext('2d');
+  const top = parseInt(mixHex(track.sky, 0x2c3a6e, 0.5).slice(1), 16);
   const grad = sctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, '#' + track.sky.toString(16).padStart(6, '0'));
-  grad.addColorStop(0.24, '#' + track.sky.toString(16).padStart(6, '0'));
-  grad.addColorStop(0.36, mixHex(track.sky, track.skyBottom, 0.7));
-  grad.addColorStop(0.52, '#' + track.skyBottom.toString(16).padStart(6, '0'));
+  grad.addColorStop(0, '#' + top.toString(16).padStart(6, '0'));
+  grad.addColorStop(0.16, '#' + top.toString(16).padStart(6, '0'));
+  grad.addColorStop(0.3, mixHex(top, track.skyBottom, 0.45));
+  grad.addColorStop(0.44, '#' + track.skyBottom.toString(16).padStart(6, '0'));
   grad.addColorStop(1, '#' + track.skyBottom.toString(16).padStart(6, '0'));
   sctx.fillStyle = grad; sctx.fillRect(0, 0, 16, 512);
   scene.background = new THREE.CanvasTexture(skyCv);
@@ -154,52 +156,73 @@ export function syncScene(built, race, time, dt, extraRace) {
     const target = race.racers.find((r) => r.spinTime > 0) || race.racers[1];
     const pose = race.arc.poseAt(target.s, target.lateral);
     const boom = new THREE.Group();
-    // v3b: fireball shrunk ~20% (outer 5.0 -> 4.0) so the FINISH LINE arch
-    // reads beside it instead of hiding behind it (QC v3 finding 2 — the
-    // arch was ~60% covered); the blast is still 8 m across.
+    // v3c layered fireball: the v3b 3-sphere blast still read as a plain
+    // orange ball at 300 px, so the layers now CONTRAST — a near-white hot
+    // core (bigger), a deep-red mid shell, and a MORE TRANSPARENT outer
+    // shell so the inner layers show through instead of hiding inside it.
+    // A vertical shockwave ring faces the chase camera, shards are bigger
+    // and further out, and long ember streaks break the round silhouette.
     const outer = new THREE.Mesh(new THREE.SphereGeometry(4.0, 14, 10),
-      new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.92 }));
+      new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.72 }));
     const mid = new THREE.Mesh(new THREE.SphereGeometry(2.7, 12, 10),
-      new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0.95 }));
-    const core = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 10),
-      new THREE.MeshBasicMaterial({ color: 0xffd23b }));
+      new THREE.MeshBasicMaterial({ color: 0xff3d00, transparent: true, opacity: 0.95 }));
+    const core = new THREE.Mesh(new THREE.SphereGeometry(2.0, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
     boom.add(outer); boom.add(mid); boom.add(core);
-    // Smoke puffs + a fire ring at the base of the blast (v3b): the flat
-    // orange ball read as a balloon; grey smoke and a ground ring sell the
-    // explosion and keep the fireball from being a plain sphere.
+    // Dark smoke puffs, bigger and higher, so they silhouette against the
+    // orange ball and the sky instead of washing out inside it (v3b).
     for (let i = 0; i < 5; i++) {
       const sa = built.srng() * Math.PI * 2;
-      const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.9 + built.srng() * 0.5, 8, 6),
-        new THREE.MeshBasicMaterial({ color: 0x8a8a8a, transparent: true, opacity: 0.55 }));
-      smoke.position.set(Math.cos(sa) * (2.0 + built.srng() * 1.4), -1.5 + built.srng() * 0.8, Math.sin(sa) * (2.0 + built.srng() * 1.4));
+      const smoke = new THREE.Mesh(new THREE.SphereGeometry(1.2 + built.srng() * 0.6, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0x555555, transparent: true, opacity: 0.6 }));
+      smoke.position.set(Math.cos(sa) * (2.2 + built.srng() * 1.4), -1.0 + built.srng() * 2.6, Math.sin(sa) * (2.2 + built.srng() * 1.4));
       boom.add(smoke);
     }
     const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.3, 8, 24),
       new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
     ring.rotation.x = Math.PI / 2; ring.position.y = -1.7; boom.add(ring);
+    // Vertical shockwave ring, yawed to face the chase camera (the flat
+    // ground ring is edge-on from behind and nearly invisible at 300 px).
+    const vring = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.28, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd23b, transparent: true, opacity: 0.85 }));
+    vring.rotation.y = pose.heading; boom.add(vring);
     // Spark shards radiating from the blast (seeded directions — deterministic).
-    // They sit OUTSIDE the fireball (r 4.8 > outer 4.0) so they read as
-    // sparks instead of hiding inside the blast (v2 finish, first try).
-    for (let i = 0; i < 12; i++) {
+    // Bigger (0.5/2.6) and further out (r 6.0) than v3b, so they break the
+    // ball silhouette instead of hiding inside it.
+    for (let i = 0; i < 16; i++) {
       const th = built.srng() * Math.PI * 2, ph = built.srng() * Math.PI;
-      const sh = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.8, 5),
-        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd23b : 0xff8a2a }));
-      sh.position.set(Math.sin(ph) * Math.cos(th) * 4.8, Math.cos(ph) * 3.2 + 0.6, Math.sin(ph) * Math.sin(th) * 4.8);
+      const sh = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.6, 5),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0xfff3b0 : 0xff6a1a }));
+      sh.position.set(Math.sin(ph) * Math.cos(th) * 6.0, Math.cos(ph) * 4.0 + 0.6, Math.sin(ph) * Math.sin(th) * 6.0);
       sh.rotation.set(built.srng() * 3, built.srng() * 3, 0);
       boom.add(sh);
     }
-    // Frozen missile OUTSIDE the blast, nose into it (v3b: 5 m behind the
-    // blast centre, 2.5 m to the side, scaled 2.2x — was 8 m / 4 m / 1.6x,
-    // which read only at full size and vanished at 300 px; closer + bigger
-    // keeps the rocket readable at 300 px). Yawed 0.6 rad off the flight
-    // line so the rocket reads in SIDE profile — v3 first try aimed it
-    // dead at the blast, so the chase camera only saw its tail flame.
+    // Ember streaks: 4 long thin bright spikes radiating outward — the
+    // silhouette-breaker that reads at 300 px where small shards vanish.
+    for (let i = 0; i < 4; i++) {
+      const th = built.srng() * Math.PI * 2, ph = 0.6 + built.srng() * 1.9;
+      const dir = new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
+      const st = new THREE.Mesh(new THREE.ConeGeometry(0.18, 4.0, 5),
+        new THREE.MeshBasicMaterial({ color: 0xffd23b }));
+      st.position.copy(dir).multiplyScalar(5.4);
+      st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      boom.add(st);
+    }
+    // Frozen missile OUTSIDE the blast, nose into it (v3c: 6 m behind the
+    // blast centre, 4 m to the side, scaled 2.5x, yawed 1.0 rad off the
+    // flight line — v3b's 5 m / 2.5 m / 2.2x / 0.6 rad sat half-hidden in
+    // the ball's edge and foreshortened to a ~5 px white speck at 300 px;
+    // side-on and clear of the ball it reads as a ROCKET at thumbnail size).
     const ghost = buildMissileMesh();
-    ghost.scale.setScalar(2.2);
-    ghost.position.set(-pose.tx * 5 + pose.nx * 2.5, -0.4, -pose.tz * 5 + pose.nz * 2.5);
-    ghost.rotation.y = pose.heading + 0.6;
+    ghost.scale.setScalar(2.5);
+    ghost.position.set(-pose.tx * 6 + pose.nx * 4, -0.4, -pose.tz * 6 + pose.nz * 4);
+    ghost.rotation.y = pose.heading + 1.0;
     boom.add(ghost);
-    boom.position.set(pose.x, pose.y + 2.2, pose.z);
+    // v3c staging: the blast sits 3.5 m off the road centre (toward the
+    // edge) and 0.6 m lower, so the middle of the finish-arch lintel is no
+    // longer hidden behind the fireball — the spinning target kart is
+    // engulfed either way, so the offset is invisible in the frame.
+    boom.position.set(pose.x + pose.nx * 3.5, pose.y + 1.6, pose.z + pose.nz * 3.5);
     scene.add(boom);
     explosions.push({ mesh: boom, life: 1.5 });
   }

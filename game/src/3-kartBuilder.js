@@ -11,10 +11,6 @@ function shade(hex, f) {
   const b = Math.min(255, Math.round((hex & 255) * f));
   return (r << 16) | (g << 8) | b;
 }
-function box(w, h, d, color, x, y, z, opts) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
-  m.position.set(x, y, z); m.castShadow = true; return m;
-}
 function cyl(rt, rb, h, color, x, y, z, seg) {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 12), mat(color));
   m.position.set(x, y, z); m.castShadow = true; return m;
@@ -70,7 +66,7 @@ export function buildKartMesh(charDef) {
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.26, 10), mat(0xd8d8e0));
     hub.rotation.z = Math.PI / 2; w.add(hub);
     for (let i = 0; i < 5; i++) {
-      const sp = box(0.05, 0.3, 0.07, 0x8a8a92, 0, 0, 0);
+      const sp = cyl(0.03, 0.03, 0.3, 0x8a8a92, 0, 0, 0, 6); // round spoke, not a box
       sp.rotation.x = (i * Math.PI * 2) / 5; w.add(sp);
     }
     const rim = torus(0.24, 0.03, 0xffd23b, x > 0 ? 0.13 : -0.13, 0, 0);
@@ -105,8 +101,8 @@ export function buildKartMesh(charDef) {
   const wheel = new THREE.Group();
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 20), mat(0x1a1a1e));
   rim.castShadow = true; wheel.add(rim);
-  [[0, 0.16], [-0.14, -0.09], [0.14, -0.09]].forEach(([sx, sy]) => {
-    const sp = box(0.05, 0.2, 0.04, 0x8a8a92, sx, sy, 0); wheel.add(sp);
+  [[0, 0.16, 0], [-0.14, -0.09, 0.6], [0.14, -0.09, -0.6]].forEach(([sx, sy, rz]) => {
+    const sp = cyl(0.025, 0.025, 0.2, 0x8a8a92, sx, sy, 0, 6); sp.rotation.z = rz; wheel.add(sp);
   });
   wheel.add(cyl(0.04, 0.04, 0.3, 0x8a8a92, 0, -0.1, -0.12));
   wheel.position.set(0, 1.18, 0.02); wheel.rotation.x = -0.6;
@@ -229,40 +225,63 @@ export function buildTrackMesh(arc, track) {
     sg.setIndex(si); sg.computeVertexNormals();
     group.add(new THREE.Mesh(sg, mat(shade(track.ground, 0.75))));
   });
-  // Kerb blocks alternating colours along both edges (rotation +heading aligns
-  // the long side with the tangent — v3 fix: -heading skewed them off-road).
-  // v3b: kerbs sit at lat ±7.55 (half-width 0.8, so they overlap the ribbon
-  // edge at 7.0 by 0.25 m) and are seated on the ROAD-EDGE height, not their
-  // own lateral height — on banked corners the old own-height seating floated
-  // them up to 0.25 m above the asphalt.
-  for (let i = 0; i < N; i += 6) {
-    const s = i / N * arc.length;
-    const pose = arc.poseAt(s, 0);
-    const col = (i / 6) % 2 === 0 ? track.kerbA : track.kerbB;
-    [-7.55, 7.55].forEach((lat) => {
-      const p = arc.poseAt(s, lat);
-      const pe = arc.poseAt(s, lat > 0 ? 7 : -7);
-      const k = box(1.6, 0.16, 2.6, col, p.x, pe.y + 0.08, p.z);
-      k.rotation.y = pose.heading; group.add(k);
-    });
-  }
-  // Finish line: checkered strip + grand arch at s=0.
+  // Kerbs: ONE continuous rounded dome ribbon per edge (v3c: the old 2.6 m
+  // plates every ~5 m read as loose slabs sitting on the grass). Dome profile
+  // (5 pts across lat 7.0-7.9, smooth normals) + vertex colours alternate
+  // red/white every 2.5 m along the lap — a kerb line, never plates.
+  const kerbMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const kerbProf = [[0, 0.03], [0.22, 0.14], [0.45, 0.18], [0.68, 0.14], [0.9, 0.03]];
+  [-1, 1].forEach((side) => {
+    const step = 3, segs = Math.floor(N / step), pos = [], col = [], idx = [];
+    const cA = new THREE.Color(track.kerbA), cB = new THREE.Color(track.kerbB);
+    for (let k = 0; k <= segs; k++) {
+      const s = ((k * step) % N) / N * arc.length;
+      const c = Math.floor(s / 2.5) % 2 === 0 ? cA : cB;
+      kerbProf.forEach(([off, h]) => {
+        const p = arc.poseAt(s, side * (7 + off));
+        pos.push(p.x, p.y + h, p.z); col.push(c.r, c.g, c.b);
+      });
+    }
+    for (let k = 0; k < segs; k++) for (let j = 0; j < 4; j++) {
+      const a = k * 5 + j, b = a + 5; idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    const kg = new THREE.BufferGeometry();
+    kg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    kg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    kg.setIndex(idx); kg.computeVertexNormals();
+    group.add(new THREE.Mesh(kg, kerbMat));
+  });
+  // Finish line: ONE checkered canvas plane painted on the asphalt (v3c: the
+  // old 28 flat boxes were 28 little slabs). Plane geometry rotated flat.
   const fin = arc.poseAt(0, 0);
-  for (let r = 0; r < 2; r++) for (let cix = 0; cix < 14; cix++) {
-    const col = (r + cix) % 2 === 0 ? 0x14141a : 0xffffff;
-    const p = arc.poseAt(0, -6.5 + cix);
-    const sq = box(1.0, 0.06, 1.0, col, p.x, p.y + 0.06, p.z);
-    sq.rotation.y = fin.heading; group.add(sq);
-  }
-  // Grand stone finish arch: two pillars + lintel + checkered banner + flags.
+  const fcv = document.createElement('canvas'); fcv.width = 224; fcv.height = 32;
+  const fx = fcv.getContext('2d');
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 14; c++) { fx.fillStyle = (r + c) % 2 ? '#ffffff' : '#14141a'; fx.fillRect(c * 16, r * 16, 16, 16); }
+  const finGeo = new THREE.PlaneGeometry(14, 2); finGeo.rotateX(-Math.PI / 2); finGeo.rotateY(fin.heading);
+  const finMesh = new THREE.Mesh(finGeo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(fcv) }));
+  finMesh.position.set(fin.x, fin.y + 0.06, fin.z); group.add(finMesh);
+  // Grand stone finish arch, fully rounded (v3c: the v3 pillars + lintel +
+  // banner were stacked slabs). Turned-stone pillars with ball caps, a
+  // half-torus arch ring, and a checkered cord following the curve below it.
   const arch = new THREE.Group();
-  arch.add(box(1.6, 9, 1.6, 0x9a8a72, -8.5, 4.5, 0));
-  arch.add(box(1.6, 9, 1.6, 0x9a8a72, 8.5, 4.5, 0));
-  arch.add(box(19, 1.8, 1.8, 0x8a7a62, 0, 9.4, 0));
-  for (let i = 0; i < 10; i++) arch.add(box(1.8, 1.2, 0.2, i % 2 ? 0x14141a : 0xffffff, -8.1 + i * 1.8, 8.2, 1.0));
-  const flagGeo = new THREE.ConeGeometry(0.5, 1.4, 4);
-  const f1 = new THREE.Mesh(flagGeo, mat(0x14141a)); f1.position.set(-8.5, 11, 0); arch.add(f1);
-  const f2 = new THREE.Mesh(flagGeo, mat(0xffffff)); f2.position.set(8.5, 11, 0); arch.add(f2);
+  [-8.5, 8.5].forEach((px) => {
+    const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 5, 16), mat(0x9a8a72));
+    pil.position.set(px, 2.5, 0); pil.castShadow = true; arch.add(pil);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(1.0, 14, 10), mat(0x8a7a62));
+    cap.position.set(px, 5.1, 0); arch.add(cap);
+  });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(8.5, 0.95, 12, 32, Math.PI), mat(0x8a7a62));
+  ring.position.set(0, 0.9, 0); ring.castShadow = true; arch.add(ring);
+  const ccv = document.createElement('canvas'); ccv.width = 256; ccv.height = 16;
+  const cx = ccv.getContext('2d');
+  for (let i = 0; i < 16; i++) { cx.fillStyle = i % 2 ? '#ffffff' : '#14141a'; cx.fillRect(i * 16, 0, 16, 16); }
+  const ctex = new THREE.CanvasTexture(ccv); ctex.wrapS = THREE.RepeatWrapping; ctex.repeat.set(3, 1);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(7.15, 0.45, 8, 32, Math.PI),
+    new THREE.MeshBasicMaterial({ map: ctex }));
+  band.position.set(0, 0.9, 0); arch.add(band);
+  const flagGeo = new THREE.ConeGeometry(0.5, 1.4, 8);
+  const f1 = new THREE.Mesh(flagGeo, mat(0x14141a)); f1.position.set(-8.5, 6.6, 0); arch.add(f1);
+  const f2 = new THREE.Mesh(flagGeo, mat(0xffffff)); f2.position.set(8.5, 6.6, 0); arch.add(f2);
   arch.position.set(fin.x, fin.y, fin.z); arch.rotation.y = fin.heading;
   group.add(arch);
   return group;
@@ -275,7 +294,7 @@ export function buildFruitMesh() {
   g.add(berry);
   g.add(sph(0.2, 0xff7ad8, -0.2, 1.15, 0.2));
   g.add(cyl(0.05, 0.05, 0.4, 0x2f7a3a, 0, 1.6, 0));
-  const leaf = box(0.5, 0.06, 0.3, 0x3a8a44, 0.25, 1.6, 0); leaf.rotation.z = 0.4; g.add(leaf);
+  const leaf = ell(0.28, 0.05, 0.16, 0x3a8a44, 0.25, 1.6, 0); leaf.rotation.z = 0.4; g.add(leaf); // rounded leaf
   return g;
 }
 // Mystery Item Crate: rainbow translucent box with a "?" — canvas texture, procedural.

@@ -135,8 +135,10 @@ function rankPlate(text, bg, fg) {
 export function buildPodiumGroup(podiumChars, seed) {
   const rng = createSeededRng(seed || 7).fork('podium');
   const g = new THREE.Group();
-  const stone = (w, h, d, color) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
+  // Round podium tiers (v3c: the old box slabs were the single boxiest thing
+  // in the trophy shot): turned-stone cylinders with a metal cap disc.
+  const stone = (r, h, color) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.06, h, 24),
       new THREE.MeshLambertMaterial({ color }));
     m.castShadow = true; m.receiveShadow = true; return m;
   };
@@ -149,11 +151,11 @@ export function buildPodiumGroup(podiumChars, seed) {
     { x: 2.3, h: 1.3, top: 0xc87a2a, plate: ['3rd', '#c87a2a', '#ffffff'], ch: podiumChars[2] },
   ];
   tiers.forEach((t) => {
-    const base = stone(2.3, t.h, 2.4, 0x8a8a92); base.position.set(t.x, t.h / 2, 0); g.add(base);
-    const slab = stone(2.5, 0.22, 2.6, t.top); slab.position.set(t.x, t.h + 0.11, 0); g.add(slab);
+    const base = stone(1.25, t.h, 0x8a8a92); base.position.set(t.x, t.h / 2, 0); g.add(base);
+    const slab = stone(1.38, 0.22, t.top); slab.position.set(t.x, t.h + 0.11, 0); g.add(slab);
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.1),
       new THREE.MeshBasicMaterial({ map: rankPlate(t.plate[0], t.plate[1], t.plate[2]) }));
-    plate.position.set(t.x, t.h / 2, 1.21); g.add(plate);
+    plate.position.set(t.x, t.h / 2, 1.3); g.add(plate);
     if (t.ch) {
       const k = buildKartMesh(t.ch);
       const fig = k.driver.clone();
@@ -171,7 +173,7 @@ export function buildPodiumGroup(podiumChars, seed) {
   bowl.position.set(0, 6.9, -0.6); g.add(bowl);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 10), gold);
   stem.position.set(0, 6.2, -0.6); g.add(stem);
-  const tbase = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.7), gold);
+  const tbase = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.22, 12), gold); // round base, not a slab
   tbase.position.set(0, 5.75, -0.6); g.add(tbase);
   [-1, 1].forEach((s) => {
     const h = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 16), gold);
@@ -260,8 +262,8 @@ export function buildWindmill(x, z, scale) {
   const blades = new THREE.Group();
   for (let b = 0; b < 4; b++) {
     const holder = new THREE.Group(); holder.rotation.z = (b * Math.PI) / 2;
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6.5, 0.12), mat(0xf5f2e8));
-    bl.position.y = 3.2; holder.add(bl); blades.add(holder);
+    const bl = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), mat(0xf5f2e8));
+    bl.scale.set(0.32, 3.2, 0.09); bl.position.y = 3.2; holder.add(bl); blades.add(holder);
   }
   blades.position.set(0, 10, 2.6); g.add(blades);
   g.position.set(x, 0, z); g.scale.setScalar(scale || 1);
