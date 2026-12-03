@@ -1,6 +1,8 @@
 # AETHER KART — make.fun Best Racing Game 20261202-2000
 
-[![make.fun](https://img.shields.io/badge/make.fun-bounty-blue)](https://make.fun)
+[![make.fun · best-racing-game-20261202-2000](https://make.fun/badge/best-racing-game-20261202-2000.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
+[![rank](https://make.fun/badge/best-racing-game-20261202-2000/meongs123/aether-kart/rank.svg)](https://make.fun/bounty/best-racing-game-20261202-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
+[![reward](https://make.fun/badge/best-racing-game-20261202-2000/meongs123/aether-kart/reward.svg)](https://make.fun/bounty/best-racing-game-20261202-2000?utm_source=github&utm_medium=readme&utm_campaign=best-racing-game-20261202-2000)
 
 Kart racer 3D (Three.js r128, vendored, zero-network): 12 fantasy racers, 3 tracks, Aether Fruit → JUICED weapon upgrades, 5 Mystery Items, 3-tier drift boost, 5 cameras, Adventure Trophy Cup + 2P local split-screen versus. Fee $0, pot $100, 50 places.
 
