@@ -42,8 +42,8 @@ export function desiredPose(mode, pose, dt) {
   switch (mode) {
     case 'first':
       return { pos: { x: pose.x + pose.tx * 0.4, y: 1.7, z: pose.z + pose.tz * 0.4 }, look: { x: lx, y: 1.4, z: lz }, fov: 68 };
-    case 'aerial':
-      return { pos: { x: pose.x - pose.tx * 6, y: 52, z: pose.z - pose.tz * 6 }, look: { x: pose.x + pose.tx * 22, y: 0, z: pose.z + pose.tz * 22 }, fov: 55 };
+    case 'aerial': // true 75 deg: vertical 52 over horizontal 14 (4 back + 10 ahead)
+      return { pos: { x: pose.x - pose.tx * 4, y: 52, z: pose.z - pose.tz * 4 }, look: { x: pose.x + pose.tx * 10, y: 0, z: pose.z + pose.tz * 10 }, fov: 55 };
     case 'drift': {
       const side = pose.driftYaw !== 0 ? Math.sign(pose.driftYaw) : 1;
       return {

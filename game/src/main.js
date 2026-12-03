@@ -2,7 +2,7 @@
 // Simulation lives in 6a-raceEngine, art in 3-kartBuilder/render, HUD in 8-hud,
 // shots in shots.js (KEEL rule: scenes only seed + place + tick + replay actions).
 import { CONFIG } from './config.js';
-import { CHARACTERS, characterById, CUP_COINS } from './2-characters.js';
+import { CHARACTERS, characterById } from './2-characters.js';
 import { TRACKS } from './1-trackData.js';
 import { createGameState, startAdventureRace, startVersusRace, advanceCup, resetCup } from './9-modes.js';
 import { stepRace, autopilotInput } from './6a-raceEngine.js';
@@ -11,7 +11,7 @@ import { createLoop } from './loop.js';
 import { createAudio } from './10-audio.js';
 import { loadSave, recordRaceResult, recordCupWin } from './save.js';
 import { createRenderer, buildScene, syncScene } from './render.js';
-import { buildHud, updateHud, showCharacterSelect, showResults, showTrophy, hideOverlay } from './8-hud.js';
+import { buildHud, updateHud, updateHudP2, showCharacterSelect, showResults, showTrophy, hideOverlay } from './8-hud.js';
 import { createCameraController, setCameraMode, cycleCameraMode, updateCamera, cameraModeName, triggerCameraShake } from './6b-cameraController.js';
 import { stageShot } from './shots.js';
 import { buildKartMesh } from './3-kartBuilder.js';
@@ -34,16 +34,18 @@ const camCtrl2 = createCameraController();
 let built = null; // render.js scene for the current race
 let shot = null;
 let previewKart = null;
+let paused = false; // Esc toggles pause mid-race (README "Esc pause" is real)
 let showroomAngle = 0.6; // kart fully visible right of the panel after the 40 settle renders
 
 function aiCharsFor(playerId) {
   const pool = CHARACTERS.filter((c) => c.id !== playerId);
   return [pool[1], pool[2], pool[4], pool[5], pool[7]];
 }
-function rebuildScene(race) {
+function rebuildScene(race, extraRace) {
   if (built) { renderer.dispose(); }
-  built = buildScene(race);
-  built.scene.background = new THREE.Color(race.track.sky);
+  // NOTE: no scene.background override here — render.js builds the golden-hour
+  // gradient sky; overwriting it with a flat colour killed the sky (P0 fix).
+  built = buildScene(race, extraRace);
 }
 function onSelectPick(charId, mode) {
   if (charId) { state.selectedChar = charId; rebuildPreviewKart(); }
@@ -79,10 +81,12 @@ function rebuildPreviewKart() {
 }
 function startRace() {
   hideOverlay(hud);
+  paused = false;
+  state.raceDriftBoosts = 0; state._wasBoost = false;
   const playerChar = characterById(state.selectedChar);
   if (state.mode === 'versus') {
     startVersusRace(state, playerChar, characterById('demon'), aiCharsFor(state.selectedChar));
-    rebuildScene(state.race);
+    rebuildScene(state.race, state.versusRace);
   } else {
     startAdventureRace(state, playerChar, aiCharsFor(state.selectedChar));
     rebuildScene(state.race);
@@ -98,7 +102,9 @@ function onRaceOver() {
     if (next === 'trophy') {
       recordCupWin(save, state.cupPoints);
       const podium = [race.player.name, ...race.results.slice(1, 3).map((r) => r.name)];
-      showTrophy(hud, state.cup, CUP_COINS, podium);
+      // Live trophy coins = real sum from the cup races (state.coins), never the
+      // perfect-cup target constant (QC #2).
+      showTrophy(hud, state.cup, state.coins, podium);
       state.screen = 'trophy';
     } else {
       showResults(hud, race, true);
@@ -119,6 +125,11 @@ window.addEventListener('resize', () => {
 function step(dt) {
   const acts = takeActions(input);
   if (acts.cameraCycle) cycleCameraMode(camCtrl);
+  if (state.screen === 'race' && acts.back) {
+    paused = !paused; // Esc pauses mid-race; Esc in results/trophy still goes back
+    if (paused) return;
+  }
+  if (paused) return;
   if (state.screen === 'select') {
     if (acts.confirm) startRace();
     return;
@@ -139,6 +150,10 @@ function step(dt) {
     drift: input.p1.drift, useItem: takeItemUse(input, 'p1'),
   };
   stepRace(race, p1, dt);
+  // Count drift boosts (rising edge of boostTime) for the real trophy stats.
+  const boosting = race.player.boostTime > 0;
+  if (boosting && !state._wasBoost) state.raceDriftBoosts = (state.raceDriftBoosts || 0) + 1;
+  state._wasBoost = boosting;
   if (state.mode === 'versus' && state.versusRace) {
     const p2 = {
       steer: input.p2.steer, throttle: input.p2.throttle, brake: input.p2.brake,
@@ -160,7 +175,7 @@ function render(dt) {
   if (!built || !state.race) return;
   const race = state.race;
   const time = race.time;
-  syncScene(built, race, time, dt);
+  syncScene(built, race, time, dt, state.mode === 'versus' ? state.versusRace : null);
   if (state.screen === 'select' && previewKart) {
     // Showroom: slow orbit around the selected kart on its golden podium.
     // Aim left of the kart so it sits in the free right third of the screen.
@@ -175,6 +190,11 @@ function render(dt) {
     return;
   }
   const activeName = updateCamera(camCtrl, camera, poseFor(race, race.player), dt, input.lookBack);
+  // First-person: hide the player's own driver so the head can never fill the
+  // frame when the camera lags at low fps (QC #5 — the kart + wheel stay visible).
+  if (built.karts && built.karts[0] && built.karts[0].driver) {
+    built.karts[0].driver.visible = activeName !== 'first';
+  }
   if (state.mode === 'versus' && state.versusRace) {
     const w = window.innerWidth, hgt = window.innerHeight;
     renderer.setScissorTest(true);
@@ -191,9 +211,14 @@ function render(dt) {
     renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     renderer.render(built.scene, camera);
   }
-  if (state.screen === 'race') updateHud(hud, race, cameraModeName(camCtrl), input.lookBack);
+  if (state.screen === 'race') {
+    updateHud(hud, race, cameraModeName(camCtrl), input.lookBack);
+    if (state.mode === 'versus' && state.versusRace) updateHudP2(hud, state.versusRace);
+    else hud.p2box.style.display = 'none';
+  }
   const cd = race.countdown;
-  hud.countdown.textContent = !race.started ? (cd > 2.6 ? '3' : cd > 1.6 ? '2' : cd > 0.6 ? '1' : 'GO!') : '';
+  hud.countdown.textContent = paused ? 'PAUSED — ESC TO RESUME'
+    : !race.started ? (cd > 2.6 ? '3' : cd > 1.6 ? '2' : cd > 0.6 ? '1' : 'GO!') : '';
 }
 
 // ---- Shot staging (capture only): stage via stageShot, render one frame, signal ready.

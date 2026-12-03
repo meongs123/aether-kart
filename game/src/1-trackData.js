@@ -99,6 +99,13 @@ export function cratePositions(arc) {
 
 // Corner names for the HUD sector readout (8 named corners per track).
 export const CORNER_NAMES = ['T1 Ruins Bend', 'T2 Windmill Hairpin', 'T3 Ivy Sweeper', 'T4 Arch Curve', 'T5 Grove Kink', 'T6 Stone Chicane', 'T7 Sunset Esses', 'T8 Home Straight'];
-export function cornerNameAt(fraction) {
-  return CORNER_NAMES[Math.min(7, Math.floor(fraction * 8))];
+export const CORNER_NAMES_MAGMA = ['T1 Foundry Bend', 'T2 Lava Hairpin', 'T3 Ember Sweeper', 'T4 Chimney Curve', 'T5 Slag Kink', 'T6 Magma Chicane', 'T7 Furnace Esses', 'T8 Home Straight'];
+export const CORNER_NAMES_SKY = ['T1 Citadel Bend', 'T2 Cloud Hairpin', 'T3 Spire Sweeper', 'T4 Bridge Curve', 'T5 Gale Kink', 'T6 Sky Chicane', 'T7 Zephyr Esses', 'T8 Home Straight'];
+// Per-track corner names (a Magma corner must never be called "Ivy Sweeper").
+TRACKS[0].corners = CORNER_NAMES;
+TRACKS[1].corners = CORNER_NAMES_MAGMA;
+TRACKS[2].corners = CORNER_NAMES_SKY;
+export function cornerNameAt(fraction, track) {
+  const names = (track && track.corners) ? track.corners : CORNER_NAMES;
+  return names[Math.min(7, Math.floor(fraction * 8))];
 }

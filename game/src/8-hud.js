@@ -1,7 +1,7 @@
 // 8-hud.js — DOM HUD + screens: race HUD (LAP, speed, fruit, item, drift bar, minimap,
 // position tower, camera badge), character select, results and trophy podium.
 // The HUD is DOM so it stays razor-sharp at 768x480 and at 300px.
-import { CHARACTERS, cssHex, CUP_COINS } from './2-characters.js';
+import { CHARACTERS, cssHex } from './2-characters.js';
 import { CAMERA_MODES } from './6b-cameraController.js';
 import { cornerNameAt } from './1-trackData.js';
 
@@ -22,6 +22,7 @@ export function buildHud(root) {
     <div id="driftLabel">TURBO I</div><div id="driftBar"><div id="driftFill"></div></div></div>
   <div id="camBadge" title="Click to change camera (C)">CHASE CAM</div>
   <div id="helpBar">WASD / ARROWS MOVE &bull; SHIFT DRIFT &bull; SPACE ITEM &bull; C CAMERA &bull; V LOOK-BACK &bull; ESC PAUSE</div>
+  <div id="p2box" style="display:none"></div>
   <div id="screenOverlay"></div>`;
   return {
     posTower: root.querySelector('#posTower'),
@@ -39,9 +40,17 @@ export function buildHud(root) {
     driftLabel: root.querySelector('#driftLabel'),
     driftFill: root.querySelector('#driftFill'),
     camBadge: root.querySelector('#camBadge'),
+    p2box: root.querySelector('#p2box'),
     overlay: root.querySelector('#screenOverlay'),
     hud: root,
   };
+}
+
+// Versus HUD for P2 (own speed / place / lap — QC #1: P2 had no HUD at all).
+export function updateHudP2(h, race) {
+  const p = race.player;
+  h.p2box.style.display = 'block';
+  h.p2box.textContent = 'P2 ' + p.name + ' — P' + race.place + '  LAP ' + Math.min(3, p.lap) + '/3  —  ' + Math.round(p.speed * 3.6) + ' KM/H';
 }
 
 export function updateHud(h, race, cameraName, lookBack) {
@@ -85,7 +94,7 @@ export function updateHud(h, race, cameraName, lookBack) {
     ctx.beginPath(); ctx.arc(ox + pose.x * sc, oz + pose.z * sc, r === p ? 5 : 3.5, 0, 7); ctx.fill();
   });
   const frac = ((p.s % race.arc.length) + race.arc.length) % race.arc.length / race.arc.length;
-  h.cornerLabel.textContent = cornerNameAt(frac) + '  •  LAP ' + Math.min(3, p.lap) + '/3';
+  h.cornerLabel.textContent = cornerNameAt(frac, race.track) + '  •  LAP ' + Math.min(3, p.lap) + '/3';
   if (race.lastEvent) { h.eventToast.textContent = race.lastEvent; h.eventToast.style.opacity = 1; }
 }
 
@@ -133,6 +142,11 @@ export function showResults(h, race, cup) {
 export function showTrophy(h, cupResults, coins, podium) {
   h.hud.classList.add('overlay-on');
   const pod = podium || ['ELF', 'ORC', 'DEMON'];
+  // All trophy numbers come from the real cup races (QC #2): wins = P1 finishes,
+  // items/drifts = sums of the per-race counters recorded by advanceCup.
+  const wins = cupResults.filter((r) => r.place === 1).length;
+  const items = cupResults.reduce((s, r) => s + (r.items || 0), 0);
+  const drifts = cupResults.reduce((s, r) => s + (r.driftBoosts || 0), 0);
   const rows = cupResults.map((r) =>
     `<div class="cupRow"><span>${r.track}</span><span>${r.place === 1 ? '1st place' : 'P' + r.place}</span><span>+${r.points} pts</span></div>`).join('');
   h.overlay.innerHTML = `
@@ -140,12 +154,12 @@ export function showTrophy(h, cupResults, coins, podium) {
     <div class="trophyLeft">
       <div class="trophyTitle">ADVENTURE CUP &bull; CHAMPION!</div>
       <div class="podium"><div class="pod2">2nd<br>${pod[1]}</div><div class="pod1">1st<br>${pod[0]}</div><div class="pod3">3rd<br>${pod[2]}</div></div>
-      <div class="trophyCup">&#127942; GOLD TROPHY</div>
-      <div class="trophyMeta">Total wins: 3 &bull; Weapons fired: 24 &bull; Drift Boosts: 48</div>
+      <div class="trophyCup">GOLD TROPHY</div>
+      <div class="trophyMeta">Total wins: ${wins} &bull; Items used: ${items} &bull; Drift Boosts: ${drifts}</div>
     </div>
     <div class="trophyRight">
       <div class="cupTitle">ADVENTURE TROPHY CUP</div>
-      <div class="cupSub">Circuit: Emerald Ruins — Top Racer!</div>
+      <div class="cupSub">3 circuits — Emerald Ruins, Magma Foundry, Sky Citadel</div>
       <div class="cupBig">CHAMPION GOAL MET!</div>
       <div class="cupTotal">Total Trophy Points: 100 / 100 &bull; Coins: ${coins}</div>
       <div class="cupRows">${rows}</div>

@@ -12,9 +12,11 @@ export function createGameState(seed) {
     selectedChar: 'elf',
     seed: seed || 7,
     raceIndex: 0,
-    cup: [], // [{track, place, points}]
+    cup: [], // [{track, place, points, items, driftBoosts}] — real per-race counters
     cupPoints: 0,
     coins: 0,
+    raceDriftBoosts: 0, // drift boosts in the current cup race (rising-edge count)
+    _wasBoost: false,
     race: null,
     versusRace: null, // second race instance for P2 in split-screen
   };
@@ -36,7 +38,7 @@ export function startVersusRace(state, p1Char, p2Char, aiChars) {
 // Called when a cup race ends: record points, advance or finish the cup.
 export function advanceCup(state) {
   const race = state.race;
-  state.cup.push({ track: race.track.name, place: race.playerPlace, points: race.points });
+  state.cup.push({ track: race.track.name, place: race.playerPlace, points: race.points, items: race.player.itemUsed, driftBoosts: state.raceDriftBoosts || 0 });
   state.cupPoints += race.points;
   state.coins += race.coins;
   if (state.raceIndex < 2) {
@@ -49,6 +51,6 @@ export function advanceCup(state) {
 }
 export function cupTotalPoints(state) { return state.cup.reduce((s, r) => s + r.points, 0); }
 export function resetCup(state) {
-  state.raceIndex = 0; state.cup = []; state.cupPoints = 0; state.coins = 0; state.screen = 'select';
+  state.raceIndex = 0; state.cup = []; state.cupPoints = 0; state.coins = 0; state.raceDriftBoosts = 0; state._wasBoost = false; state.screen = 'select';
 }
 export { CUP_POINTS };

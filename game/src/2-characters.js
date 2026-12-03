@@ -31,4 +31,7 @@ export function racePoints(raceIndex, place) {
   const scale = [1, 0.6, 0.4, 0.25, 0.15, 0.1][place - 1] || 0.05;
   return Math.round(base * scale);
 }
+// Perfect-cup coin target (71 + 3*points + 5*fruit per race, 3 wins, 10 fruit each).
+// This is a TARGET for the mission driver, never a live-play coin count: live trophy
+// coins come from state.coins (sum of the real race.coins), see main.js onRaceOver.
 export const CUP_COINS = 663;

@@ -61,6 +61,17 @@ export function buildKartMesh(charDef) {
   driver.add(box(0.62, 0.1, 0.36, 0xffffff, 0, 1.28, -0.35)); // collar stripe
   const armL = box(0.16, 0.5, 0.16, suit, -0.42, 1.05, -0.05); armL.rotation.x = -0.9; driver.add(armL);
   const armR = box(0.16, 0.5, 0.16, suit, 0.42, 1.05, -0.05); armR.rotation.x = -0.9; driver.add(armR);
+  // Steering wheel: torus + 3 spokes in front of the driver; turns with steer
+  // (render.js syncKart rotates it from kart state.steer — first-person sees it).
+  const wheel = new THREE.Group();
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 20), mat(0x1a1a1e));
+  rim.castShadow = true; wheel.add(rim);
+  [[0, 0.16], [-0.14, -0.09], [0.14, -0.09]].forEach(([sx, sy]) => {
+    const sp = box(0.05, 0.2, 0.04, 0x8a8a92, sx, sy, 0); wheel.add(sp);
+  });
+  wheel.add(cyl(0.04, 0.04, 0.3, 0x8a8a92, 0, -0.1, -0.12));
+  wheel.position.set(0, 1.18, 0.02); wheel.rotation.x = -0.6;
+  g.add(wheel);
   driver.add(box(0.2, 0.42, 0.2, 0x2a2a32, -0.18, 0.62, 0.15)); // legs
   driver.add(box(0.2, 0.42, 0.2, 0x2a2a32, 0.18, 0.62, 0.15));
   const head = sph(0.3, charDef.skin, 0, 1.55, -0.35); driver.add(head);
@@ -68,7 +79,7 @@ export function buildKartMesh(charDef) {
   driver.add(sph(0.05, 0x14141a, -0.11, 1.58, -0.08)); driver.add(sph(0.05, 0x14141a, 0.11, 1.58, -0.08));
   addTrait(driver, charDef);
   g.add(driver);
-  return { group: g, wheels, driver };
+  return { group: g, wheels, driver, wheel };
 }
 
 function addTrait(driver, c) {
@@ -260,6 +271,16 @@ export function buildEnvironment(scene, arc, track, rng) {
     cl.add(sph(3, 0xffffff, 4, 0.5, 0, { transparent: true, opacity: 0.9 }));
     cl.add(sph(2.6, 0xffffff, -4, 0.4, 0.5, { transparent: true, opacity: 0.9 }));
     cl.position.set((rng() - 0.5) * 320, 42 + rng() * 18, (rng() - 0.5) * 320);
+    scene.add(cl); clouds.push(cl);
+  }
+  // 3 big low clouds near the home straight, so the cover sky is never empty.
+  for (let i = 0; i < 3; i++) {
+    const cl = new THREE.Group();
+    cl.add(sph(7, 0xffffff, 0, 0, 0, { transparent: true, opacity: 0.92 }));
+    cl.add(sph(5.2, 0xffffff, 6.5, 0.8, 1, { transparent: true, opacity: 0.92 }));
+    cl.add(sph(4.4, 0xffffff, -6.5, 0.6, -0.5, { transparent: true, opacity: 0.92 }));
+    const a = rng() * Math.PI * 2;
+    cl.position.set(Math.cos(a) * 90, 32 + rng() * 6, Math.sin(a) * 90);
     scene.add(cl); clouds.push(cl);
   }
   scene.userData.clouds = clouds;
