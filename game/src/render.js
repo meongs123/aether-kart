@@ -208,16 +208,38 @@ export function syncScene(built, race, time, dt, extraRace) {
       st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       boom.add(st);
     }
-    // Frozen missile OUTSIDE the blast, nose into it (v3c: 6 m behind the
-    // blast centre, 4 m to the side, scaled 2.5x, yawed 1.0 rad off the
-    // flight line — v3b's 5 m / 2.5 m / 2.2x / 0.6 rad sat half-hidden in
-    // the ball's edge and foreshortened to a ~5 px white speck at 300 px;
-    // side-on and clear of the ball it reads as a ROCKET at thumbnail size).
+    // Frozen missile OUTSIDE the blast, nose INTO it (v3c yaw heading +
+    // 1.0 — KEPT: a +PI flip was tried for RT1 and REVERTED the same day.
+    // Diagnostic proof (scratch render, nose cone recolored magenta 0xff00ff
+    // and flame cyan 0x00ffff): with +PI the MAGENTA nose sat on the FAR
+    // side of the fireball and the cyan flame pointed INTO it — i.e. the
+    // flip made it worse. RT1 misidentified the orange FLAME cone as the
+    // gold nose cone; in v3c the nose (gold cone + white nose jewel at its
+    // tip) was already on the blast side. The v3c comment was right.
+    // Scale 2.5 -> 3.4 and 6 m -> 8 m behind the blast (toward the chase
+    // camera, F1): at 300 px the v3c ghost was only a ~21x5 px white line;
+    // bigger + closer + a white smoke trail behind the tail is what makes
+    // it read as a ROCKET at thumbnail size. Lateral offset stays 4 m so
+    // the bigger ghost does not slide over the ALIEN kart (left of the
+    // blast) or the arch lintel (F6).
     const ghost = buildMissileMesh();
-    ghost.scale.setScalar(2.5);
-    ghost.position.set(-pose.tx * 6 + pose.nx * 4, -0.4, -pose.tz * 6 + pose.nz * 4);
+    ghost.scale.setScalar(3.4);
+    ghost.position.set(-pose.tx * 8 + pose.nx * 4, -0.4, -pose.tz * 8 + pose.nz * 4);
     ghost.rotation.y = pose.heading + 1.0;
     boom.add(ghost);
+    // White smoke trail behind the ghost's tail (fixed offsets, no srng —
+    // the trail must not shift the seeded shard/streak layout). Tail dir
+    // is the opposite of the nose dir (sin/cos of the ghost yaw).
+    const tailDir = { x: -Math.sin(ghost.rotation.y), z: -Math.cos(ghost.rotation.y) };
+    for (let i = 0; i < 3; i++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.9 + i * 0.35, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 - i * 0.1 }));
+      puff.position.set(
+        ghost.position.x + tailDir.x * (5.2 + i * 2.4),
+        ghost.position.y + 0.1 + i * 0.25,
+        ghost.position.z + tailDir.z * (5.2 + i * 2.4));
+      boom.add(puff);
+    }
     // v3c staging: the blast sits 3.5 m off the road centre (toward the
     // edge) and 0.6 m lower, so the middle of the finish-arch lintel is no
     // longer hidden behind the fireball — the spinning target kart is

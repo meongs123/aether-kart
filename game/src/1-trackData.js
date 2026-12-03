@@ -25,7 +25,7 @@ export function sampleLoop(points, n) {
 export const TRACKS = [
   {
     id: 'emerald', name: 'Emerald Ruins', laps: 3,
-    sky: 0x87c5e8, skyBottom: 0xffe9a8, ground: 0x5da24a, road: 0x4a4a52, kerbA: 0xe23b3b, kerbB: 0xf5f2e8,
+    sky: 0x87c5e8, skyBottom: 0xffb347, ground: 0x5da24a, road: 0x4a4a52, kerbA: 0xe23b3b, kerbB: 0xf5f2e8,
     fog: 0xcfe8f5, accent: 0x2fae5f,
     points: [[0,-78],[58,-62],[86,-14],[64,34],[80,72],[24,92],[-32,76],[-74,58],[-90,8],[-64,-34],[-38,-62]],
     fruitFractions: [0.06,0.15,0.24,0.33,0.42,0.51,0.60,0.69,0.78,0.88],
