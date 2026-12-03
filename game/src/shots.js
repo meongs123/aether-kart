@@ -9,10 +9,10 @@ import { createRace, stepRace, autopilotInput } from './6a-raceEngine.js';
 import { startAdventureRace, advanceCup } from './9-modes.js';
 
 export const SHOT_LIST = [
-  { name: 'cover', file: SHOT_NAMES.cover, desc: 'Sunset Esses, LAP 2/3, P6 (all 5 AI ahead in a tight pack), fruit 10/10 JUICED, Star-Missile armed, TURBO II BOOST! with blue-orange turbo flames, fruit line + mystery crate ahead, windmill in the distance' },
+  { name: 'cover', file: SHOT_NAMES.cover, desc: 'Sunset Esses, LAP 2/3, P6 (3 AI tight ahead, 2 further up the road), fruit 10/10 JUICED, Star-Missile armed, TURBO II BOOST! with blue-orange turbo flames, fruit line + mystery crate ahead, windmill in the distance' },
   { name: 'select', file: SHOT_NAMES.select, desc: 'Character select: 12 illustrated face portraits, mode choice, full kart + standing driver on the gold podium' },
-  { name: 'finish', file: SHOT_NAMES.finish, desc: 'Star-Missile hits the leader under the FINISH LINE arch, LAP 3/3, Magma Foundry, P5 — big fireball + frozen missile at impact' },
-  { name: 'trophy', file: SHOT_NAMES.trophy, desc: 'Adventure Cup champion: 3D podium with the top 3 drivers + gold trophy, fireworks + confetti under a dusk sky, recap panel 100/100, 663 coins, real cup stats (45 items, 15 drift boosts)' },
+  { name: 'finish', file: SHOT_NAMES.finish, desc: 'Star-Missile hits the leader under the FINISH LINE arch, LAP 3/3, Magma Foundry, P6 — big fireball + frozen missile at impact' },
+  { name: 'trophy', file: SHOT_NAMES.trophy, desc: 'Adventure Cup champion: 3D podium with the top 3 drivers + gold trophy, fireworks + confetti under a dusk sky, recap panel 100/100, 663 coins, real cup stats (45 items, 11 drift boosts)' },
 ];
 
 // Tick a race with the autopilot until `stop(race)` is true (max `maxSteps` fixed steps).
@@ -71,12 +71,12 @@ export function stageShot(name, seed) {
   // runs Magma (lava + orange kerbs read instantly different — Red Team #12).
   const race = createRace(name === 'finish' ? TRACKS[1] : TRACKS[0], elf, aiCharsFor('elf'), seed, 0);
   if (name === 'cover') {
-    // SUNSET ESSES cover (v2): LAP 2, all 10 fruit, last in the pack (P6, all 5
-    // AI ahead in a tight pack), drifting with a charged boost, Star-Missile
-    // armed — staged in the Esses (s ~ 0.79 of the lap) so a mystery crate
-    // (0.83, real and untaken on lap 2) and the fruit line (0.88) sit ahead of
-    // the kart in the chase-cam frame, with the windmill past the finish arch
-    // in the distance.
+    // SUNSET ESSES cover (v2): LAP 2, all 10 fruit, last in the pack (P6, 3 AI
+    // tight ahead, 2 further up the road), drifting with a charged boost,
+    // Star-Missile armed — staged in the Esses (s ~ 0.79 of the lap) so a
+    // mystery crate (0.83, real and untaken on lap 2) and the fruit line
+    // (0.88) sit ahead of the kart in the chase-cam frame, with the windmill
+    // past the finish arch in the distance.
     // Phase A: lap 1 fruit run, then lap 2 up to mid-lap with the pack ahead.
     const lapRun = (r) => {
       const inp = autopilotInput(r, 1 / 60);
@@ -121,14 +121,21 @@ export function stageShot(name, seed) {
       const inp = autopilotInput(r, 1 / 60);
       const frac = r.player.s / r.arc.length;
       if (r.player.lap === 2 && frac > 0.74) {
-        // Drift zone: throttle 0.6 (v2 behaviour). Throttle 0 (first v3 try)
-        // stalled the kart off-track: steer=1 slides lateral to the 6.2 clamp
-        // (off-track -14 m/s^2) and speed fell under 6, cancelling the drift
-        // and parking the kart at frac 0.77 (debug: speed 0.0, home=7200).
-        // Throttle 0.6 keeps ~35 m/s; the stop below fires at charge 0.9
-        // (frac ~0.79, place still 6) before the kart can pass the pack.
-        inp.throttle = 0.6; inp.brake = false;
-        inp.steer = 1; inp.drift = true; inp.useItem = false;
+        // Drift zone (v3b): hold lateral ~+2.5 m (mid-road) instead of
+        // steer=1, which slid the kart to the 6.2 clamp — the road edge —
+        // so the cover kart read as off-road even where the road was not
+        // buried (QC v3 finding 4). Drift charge grows with TIME, not steer
+        // magnitude, so a gentle steer keeps the same charge timing; steer
+        // stays >= 0.3 so the drift never releases early. Throttle 0.43:
+        // without the off-track -14 drag the kart no longer bleeds speed in
+        // the drift, so the v3 throttle 0.6 would peak ~39 m/s and pass the
+        // pack before the stop fires, while 0.25 peaked only ~28 m/s (101
+        // KM/H) and 0.35 peaked ~32 m/s (115 KM/H). 0.43 matches the v3
+        // freeze speed (~35 m/s, 126 KM/H, P6 held, leader ~1 m ahead).
+        const latErr = 2.5 - r.player.lateral;
+        inp.throttle = 0.43; inp.brake = false;
+        inp.steer = Math.max(0.3, Math.min(0.8, 0.3 + latErr * 0.35));
+        inp.drift = true; inp.useItem = false;
       } else if (r.player.lap === 2 && frac > 0.68) {
         if (r.place <= 5 || r.player.speed > 24) { inp.throttle = 0; inp.brake = true; inp.drift = false; inp.useItem = false; }
         else { inp.useItem = false; }

@@ -45,6 +45,11 @@
   #driftFill { height: 100%; width: 0%; background: #3fb8ff; border-radius: 5px; }
   #camBadge { position: absolute; left: 14px; bottom: 44px; pointer-events: auto; cursor: pointer; background: rgba(10,20,40,.7); border: 2px solid #ffd23b; color: #ffd23b; border-radius: 8px; padding: 6px 12px; font-weight: 900; font-size: 15px; }
   #p2box { position: absolute; left: calc(50% + 14px); bottom: 44px; background: rgba(120,20,20,.7); border: 2px solid #ff5a3b; color: #fff; border-radius: 8px; padding: 6px 12px; font-weight: 900; font-size: 15px; }
+  /* Versus split-screen (v3b): P1's minimap + speedo stay inside the LEFT
+     viewport instead of covering P2's half. The top bar still spans full
+     width (tower left, fruit right) — residual, see REVIEW.md. */
+  #hud.versus #minimapWrap { right: calc(50% + 14px); }
+  #hud.versus #speedo { right: calc(50% + 16px); }
   #helpBar { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 15px; font-weight: bold; background: rgba(0,0,0,.55); padding: 5px; }
   #screenOverlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: flex-start; padding-left: 28px; pointer-events: auto; background: rgba(8,16,32,.45); }
   #hud.overlay-on #hud-top, #hud.overlay-on #speedo, #hud.overlay-on #minimapWrap, #hud.overlay-on #camBadge, #hud.overlay-on #eventToast, #hud.overlay-on #speedLines, #hud.overlay-on #countdown { display: none; }

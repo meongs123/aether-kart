@@ -60,8 +60,11 @@ export function buildHud(root) {
 // Versus HUD for P2 (own speed / place / lap — QC #1: P2 had no HUD at all).
 export function updateHudP2(h, race) {
   const p = race.player;
+  // v3b: the old "P1 LAP 1/3" read as a SECOND P1 (the position tower's P1
+  // is P1's race) — the P2 box now states its versus standing in words.
+  const ord = ['1st', '2nd', '3rd', '4th', '5th', '6th'][Math.max(0, Math.min(5, race.place - 1))];
   h.p2box.style.display = 'block';
-  h.p2box.textContent = 'P2 ' + p.name + ' — P' + race.place + '  LAP ' + Math.min(3, p.lap) + '/3  —  ' + Math.round(p.speed * 3.6) + ' KM/H';
+  h.p2box.textContent = 'P2 ' + p.name + ' — ' + ord + ' in versus race — LAP ' + Math.min(3, p.lap) + '/3  —  ' + Math.round(p.speed * 3.6) + ' KM/H';
 }
 
 export function updateHud(h, race, cameraName, lookBack) {

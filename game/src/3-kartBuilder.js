@@ -212,14 +212,17 @@ export function buildTrackMesh(arc, track) {
   roadGeo.setIndex(idx); roadGeo.computeVertexNormals();
   const road = new THREE.Mesh(roadGeo, mat(track.road));
   road.receiveShadow = true; group.add(road);
-  // Embankment skirts: vertical strips from each road edge down to the ground.
+  // Embankment skirts: vertical strips from each road edge down 2.0 m below
+  // the road (v3b: the old absolute -0.05 bottom left a see-through undercut
+  // in the dips once the terrain dips below the road — terrainHeightAt dips
+  // up to 1.65 m at max bank, so the skirt must reach past it).
   [-7.3, 7.3].forEach((lat) => {
     const sg = new THREE.BufferGeometry();
     const sv = [], si = [];
     for (let i = 0; i <= N; i++) {
       const s = (i % N) / N * arc.length;
       const p = arc.poseAt(s, lat);
-      sv.push(p.x, p.y, p.z, p.x, -0.05, p.z);
+      sv.push(p.x, p.y, p.z, p.x, p.y - 2.0, p.z);
       if (i < N) { const a = i * 2; si.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
     sg.setAttribute('position', new THREE.Float32BufferAttribute(sv, 3));
@@ -228,13 +231,18 @@ export function buildTrackMesh(arc, track) {
   });
   // Kerb blocks alternating colours along both edges (rotation +heading aligns
   // the long side with the tangent — v3 fix: -heading skewed them off-road).
+  // v3b: kerbs sit at lat ±7.55 (half-width 0.8, so they overlap the ribbon
+  // edge at 7.0 by 0.25 m) and are seated on the ROAD-EDGE height, not their
+  // own lateral height — on banked corners the old own-height seating floated
+  // them up to 0.25 m above the asphalt.
   for (let i = 0; i < N; i += 6) {
     const s = i / N * arc.length;
     const pose = arc.poseAt(s, 0);
     const col = (i / 6) % 2 === 0 ? track.kerbA : track.kerbB;
-    [-7.9, 7.9].forEach((lat) => {
+    [-7.55, 7.55].forEach((lat) => {
       const p = arc.poseAt(s, lat);
-      const k = box(1.6, 0.16, 2.6, col, p.x, p.y + 0.08, p.z);
+      const pe = arc.poseAt(s, lat > 0 ? 7 : -7);
+      const k = box(1.6, 0.16, 2.6, col, p.x, pe.y + 0.08, p.z);
       k.rotation.y = pose.heading; group.add(k);
     });
   }

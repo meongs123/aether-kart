@@ -15,7 +15,7 @@ Polish pass v2: 3 Des 2026 (builder subagent yang sama, di atas HEAD c1968de) �
 | probe_modes | 18 pass, 0 fail (12 karakter unik, cup +50/+30/+20=100, versus 2 race) |
 | probe_cameras | 14 pass, 0 fail (5 mode, cycle, blend, FOV 62→76, shake deterministik) |
 | mission_driver | 7 pass, 0 fail — cup 100/100, coins 663, items 45, drift boosts 11, 9.785 steps (v3: Magma 57,8 dtk, Sky 56,2 dtk — lintasan baru lebih panjang/berliku) |
-| gate.mjs | 12 pass, 0 fail (main.ts 3.227 B, shots 4, dossier 777.569 B) |
+| gate.mjs | 12 pass, 0 fail (main.ts 3.227 B, shots 4, dossier 817.337 B) |
 | **Total** | **76 probe + 7 mission = 83 checks pass, 0 fail** |
 
 ## Mission driver (input asli, tanpa teleport) — v3
@@ -25,29 +25,33 @@ Polish pass v2: 3 Des 2026 (builder subagent yang sama, di atas HEAD c1968de) �
 - Cup: 100/100, coins 663 (target 663).
 - v2 (arsip): 49,0 / 46,6 / 52,9 dtk, boosts 6/6/3 = 15, steps 8.913 — Magma/Sky v3 lebih panjang (652,5 m / 666,3 m vs ~560 m) dan lebih berliku, jadi waktu naik dan autopilot lebih jarang drift (boost 11); hasil cup tidak berubah.
 
-## Screenshot (4, 1280×720 JPEG q82, 0 console error) — v3, re-capture 3 Des 2026
-- 01-cover-race.jpg 114.272 B sha256 8970504c266cb251c59f73d178d55e207bd3aed0fbaf7d39b9878a6d00cc1171 — LAP 2/3, P6, fruit 10/10 JUICED, STAR MISSILE, 126 KM/H, TURBO II BOOST! + api turbo biru-oranye, Sunset Esses + kincir angin, 3 AI rapat di depan.
-- 02-character-select.jpg 107.765 B sha256 245d999ab579e08355cb80f285bf7dcbc3f8394bb7a36f6fe2a0c4030ea1b4d2 — 12 potret wajah prosedural, kart ELF membulat utuh + pembalap berdiri di panggung emas.
-- 03-weapon-finish.jpg 110.307 B sha256 347de93753c82d8f6bc67251d1ef4f77e6bebb4be1fcc02426c4deadcebdd785 — LAP 3/3, P6, STAR-MISSILE HIT!, 149 KM/H, fireball besar + roket putih terbaca (profil samping) + gerbang FINISH LINE, Magma Foundry.
-- 04-adventure-trophy.jpg 131.760 B sha256 81aebefb5075bf4d547904acdd81567a729243fcc206cdee7244cb549a8c248a — podium 3D 3 tingkat (ELF/GHOST/DEMON) + trofi emas jelas + kembang api radial + konfeti, rekap 100/100, coins 663.
+## Screenshot (4, 1280×720 JPEG q82, 0 console error) — v3b, re-capture 3 Des 2026 (fix pass QC + Red Team v3)
+- 01-cover-race.jpg 118.784 B sha256 21cbbe966d23b0af008fa2e236c122a7dd4bb6bc60d929c9f6dc27054b0ed0ee — LAP 2/3, P6, fruit 10/10 JUICED, STAR MISSILE, 127 KM/H, TURBO II BOOST! + api turbo lidah api miring (terbaca di 300 px), kart di TENGAH aspal (bukan tepi), Sunset Esses + kincir angin, 3 AI rapat di depan.
+- 02-character-select.jpg 109.952 B sha256 65ebd6f1cbe5ef7cc93ec798a1f1307f91f97eafcd3f4c6e7a43f3fe5ad96df3 — 12 potret wajah prosedural, kart ELF membulat utuh + pembalap berdiri di panggung emas.
+- 03-weapon-finish.jpg 122.602 B sha256 1a85d13e53554c0f824f5cc62709b30fc768827a9e3d3eb325d19cb16312789b — LAP 3/3, P6, STAR-MISSILE HIT!, 149 KM/H, fireball r 4,0 + asap + cincin api + roket putih terbaca (profil samping, skala 2,2, 5 m — terbaca di 300 px) + gerbang FINISH LINE (pilar + banner kotak-kotak), kart DI ATAS aspal, Magma Foundry.
+- 04-adventure-trophy.jpg 137.282 B sha256 d407d8560905dfd5847eaf5e352dfdf0bcfc71da117c242d6d1efad27827ad71 — podium 3D 3 tingkat (ELF/GHOST/DEMON) + trofi emas jelas di ATAS + BELAKANG kepala juara (tidak menumpuk tudung) + kembang api streak tipis + konfeti, rekap 100/100, coins 663.
+- v3 (arsip): cover 8970504c… 114.272 B, select 245d999a… 107.765 B, finish 347de937… 110.307 B, trophy 81aebefb… 131.760 B.
 - v2 (arsip): cover 12f9c75a… 124.429 B, select e7bc8cb7… 103.702 B, finish f7e9c67b… 103.293 B, trophy 065ecd5c… 124.810 B.
 
-## Determinisme (bukti 2 run = byte sama) — v3
-- main.ts 2× run: dossier.json sha256 28d32218b48e84d916d599bf0faa3369ad28e3a5ebfeecccf8258f0e2419cbc5 (identik), 777.569 B; game/ + screenshots/ identik (diff -r kosong).
-- Screenshot re-capture: semua 4 shot byte-identik di 2 run capture penuh berturut-turut (run A & run B, 3 Des 2026): cover 8970504c…, select 245d999a…, finish 347de937…, trophy 81aebefb….
+## Determinisme (bukti 2 run = byte sama) — v3b
+- main.ts 2× run: dossier.json sha256 6c59a11ad203b03812639487b2a215cbbd8a5aadf84cd9d3ae140ab88fecb3fb (identik), 817.337 B; game/ + screenshots/ identik (diff -r kosong).
+- Screenshot re-capture: semua 4 shot byte-identik di 2 run capture penuh berturut-turut (run B & run C, 3 Des 2026): cover 21cbbe96…, select 65ebd6f1…, finish 1a85d13e…, trophy d407d856….
+- Uji 300 px (downscale Lanczos, /tmp/ak-v3b-300px): cover 300×169 — jalan + kart + 2 lidah api oranye berinti biru-putih terbaca; finish 300×169 — jalan + kart + fireball + roket putih + arch terbaca; crop flame/blast 300 px — api dan roket terbaca jelas.
+- Drive-test live (tag pre + post, 3 Des 2026): start 0 KM/H "GO!", mid 149 KM/H, 0 console error di kedua run; kart menampakkan belakang (bug hadap lolos) di atas aspal. pre-start 895ec248…, pre-mid 0a475993…, post-start 72e531ad…, post-mid 5a85f508…. Versus-proof: "P2 DEMON — 1st in versus race — LAP 1/3 — 159 KM/H" identik sebelum/sesudah shot, 0 error (versus-proof.png 136dcd74…).
+- v3 (arsip): dossier 28d32218b48e84d916d599bf0faa3369ad28e3a5ebfeecccf8258f0e2419cbc5, 777.569 B; screenshot v3 8970504c… / 245d999a… / 347de937… / 81aebefb….
 - v2 (arsip): dossier 5ee5b9ebb06324fcb2287089b79a4292c634de6c4fc4b841c49914e85db83348, 747.951 B; screenshot v2 12f9c75a… / e7bc8cb7… / f7e9c67b… / 065ecd5c….
 
 ## Ukuran
-- main.ts 3.227 B (≤5 KB, thin entry + self-gate). game/ 756.952 B, 25 entri (three.min.js 603.445 B r128). dossier.json 777.569 B (≤1,5 MiB). index.html 9.879 B.
+- main.ts 3.227 B (≤5 KB, thin entry + self-gate). game/ 763.916 B, 25 entri (three.min.js 603.445 B r128). dossier.json 817.337 B (≤1,5 MiB). index.html 10.204 B.
 
 ## Blind panel
 - tools/blind_panel.mjs: 4 slot (A cover, B select, C trophy, D finish — sealed, seed 99). Penilaian buta: A (cover) menang di antara 4 shot sendiri — verdict tercatat di tools/blind-panel-verdict.json (dijudikan SEBELUM membaca sealed file; sealed mengonfirmasi A = cover). CATATAN JUJUR: pool kompetitor kosong (0 cover kompetitor tersedia) — tidak ada perbandingan buta eksternal.
 
 ## Fix pass 3 Des (QC independen + Red Team — fixer subagent, koordinator parent)
 - Cover re-stage ke Home Straight (arch + garis finis masuk frame, P3, TURBO II); langit gradien dipulihkan (hapus override solid) + 3 awan besar; asap drift diperbaiki (tidak lagi menelan kart); ledakan hit diperbaiki (fireball terlihat).
-- Finish pindah ke Magma (lava + kerb oranye), gap kontrol 30–50 m, hit di frac 0,90 (P5), ledakan terlihat di target.
+- Finish pindah ke Magma (lava + kerb oranye), gap kontrol 30–50 m, hit di frac 0,90 (P6), ledakan terlihat di target.
 - 2P split-screen diperbaiki + bukti visual tools/versus-proof.png (kart P2 + HUD P2 + input independen).
-- Trophy: angka nyata (45 items, 15 drift boosts), podium nyata (ELF/GHOST/CYBORG), koin live, 3 sirkuit, tanpa emoji.
+- Trophy: angka nyata (45 items, 11 drift boosts), podium nyata (ELF/GHOST/CYBORG), koin live, 3 sirkuit, tanpa emoji.
 - Teks: shots.json jujur; README "83 probe" → "76 probe + 7 mission"; aerial 75° kini benar; setir 3D nyata; Esc pause nyata; contact.mjs fitted-inside.
 - Residual: podium trophy masih panel DOM (bukan 3D) → DIPERBAIKI di v2 (podium 3D + kembang api + konfeti, lihat bawah); first-person 60 fps belum terverifikasi hardware; blind pool kompetitor 0.
 
@@ -80,3 +84,13 @@ Lima item brief, semua diimplementasikan di atas c1968de (fisika + rumus skor ti
 - **Bug turunan v3 (cover jadi rumput semua — ditemukan dari screenshot, bukan teori):** elevasi lintasan turun sampai −2,25 m (Sunset Esses) sementara tanah berupa disc DATAR di −0,05 → disc mengubur jalan + kart di setiap lembah (shot cover pertama = rumput semua, kart tak terlihat). Fix: terrain bergelombang (`terrainHeightAt` di 3b-environment.js — plane 560×560, 96×96 segmen, mengikuti permukaan jalan ber-banking dan merata ke datar 12–40 m dari jalan); pohon/reruntuhan/kincir/tribun/pagar/semak/bunga + podium + kamera podium duduk di atas terrain.
 - **Staging cover, 2 kegagalan sebelum berhasil:** charge ≥1,5 → kart melaju ~44 m/s saat drift dan melewati pack (P6→P4) sebelum stop (home=7200, lap 4); throttle 0 di zona drift → kart stall off-track (steer=1 geser lateral ke clamp 6,2, speed <6, drift batal, speed 0,0, frac 0,77). Solusi final: threshold v2 (charge >0,9, frac >0,78, place ≥5, lap 2, fruit 10) + throttle 0,6, lalu SATU step lepas drift (FLAME 1,4 dtk, 126 KM/H, P6).
 - **Klaim QC v2 (sudah benar, diverifikasi ulang di v3):** 76 probe 0 fail, mission 7/7, gate 12/12, determinisme dossier 2× byte-identik.
+
+## Fix pass v3b (3 Des 2026, di atas 4746262 — 8 temuan QC + Red Team v3, fisika + rumus skor tidak disentuh; semua file <350 baris; 76 probe + mission 7/7 + gate 12/12 tetap hijau, mission TIDAK berubah: 49,0/57,8/56,2 dtk, 100/100, 663 koin, 45 items, 11 boosts, 9.785 steps)
+1. **Terrain menimbun jalan — AKAR MASALAH DITEMUKAN + DIPERBAIKI (QC Q1 + Red Team F3).** `terrainHeightAt` memakai nearest-SAMPLE: (a) `(bi/S.length)*length` mengasumsikan spasi sampel seragam, padahal tidak (galat s maks 26–47 m → elevasi meleset ~1 m); (b) di tikungan banking maks, jalan miring 2,1 m melintang sementara sampel terdekat membawa bank/lateral yang salah — grid tanah 5,8 m lalu mengubur tepi RENDAH ribbon (terburuk −1,33 m di Magma s=179). Fix (`3b-environment.js`): proyeksi EKSAK ke segmen polyline terdekat (s + lateral + bank yang benar per titik) + dip 0,6 m di dekat jalan yang tumbuh dengan bank maks ±8 m (maks 1,65 m di bank 0,30) + skirt timbunan diperdalam (−0,05 absolut → 2,0 m di bawah tepi jalan). Verifikasi node (probe independen fixer, interpolasi segitiga mesh yang sama dengan three.js): centerline tertimbun 41–55% → 0% di ketiga track; permukaan bisa-dikendarai (|lat|≤5) 0% di ketiga track; tepi (|lat|≥6) 0% Emerald/Sky, 5 titik Magma (−0,28 m maks, residu di bawah garis kerb). Cover + finish kini menampilkan kart DI ATAS aspal (dilihat langsung).
+2. **Cover re-stage (Red Team F3).** Drift zone menahan lateral ~+2,5 m (steer adaptif 0,3–0,8, bukan steer=1 ke clamp 6,2) + throttle 0,43 (tuning empiris: 0,25→101, 0,35→115, 0,43→127 KM/H; P6 dipertahankan, leader ~1 m di depan seperti v3). Kart hero kini di tengah jalan.
+3. **Dokumen verifikasi basi (Red Team F1, KRITIS verifiability) — DIPERBAIKI.** `out/dossier.json` di workdir masih v2 (5ee5b9eb…, 747.951 B) sementara klaim v3 benar (QC verifikasi independen: 28d32218…, 777.569 B). Fix: `main.ts` di-run 2× di workdir SETELAH semua perbaikan kode + re-capture — dossier baru 6c59a11a…, 817.337 B, `diff -r` kosong; REVIEW.md + PROGRESS.md + README.md kini mengutip angka v3b.
+4. **Teks basi + overclaim (Red Team F2 + QC Q3) — DIPERBAIKI.** `shots.json` + `shots.js:12` → "P6, 3 AI tight ahead, 2 further up the road"; `shots.js:14` finish "P5" → P6; `shots.js:15` + PROGRESS.md historis "15 drift boosts" → 11; `DESIGN.md:14` "P5, gap ~35 m" → P6 dan "125 / 161 km/h" → "127 / 149 km/h" (aktual frame v3b).
+5. **Api turbo (Red Team F4) — DIPERBAIKI + lolos uji 300 px.** Dua iterasi gagal didokumentasikan di komentar kode: (1) kerucut lebih besar + bola dasar oranye-kuning → dua balon raksasa; (2) kerucut lurus ke kamera → dua mata. Final: kerucut 8-sisi dimiringkan KE ATAS-BELAKANG ~35° (profil sisi = lidah api), inti putih-biru menjulur paling jauh, + lidah samping yawed seeded, TANPA bola dasar. Uji 300 px: dua lidah api oranye berinti biru-putih terbaca jelas — LULOS.
+6. **Roket + fireball (Red Team F5 + QC Q2) — DIPERBAIKI + lolos uji 300 px.** Ghost missile skala 1,6→2,2, jarak 8 m→5 m di belakang blast, offset samping 4 m→2,5 m; asap abu-abu (5 puff) + cincin api di pangkal fireball; fireball dikecilkan ~20% (r 5,0→4,0) — arch finis kini terbaca (kedua pilar + lintel + banner kotak-kotak). Uji 300 px (crop blast): roket putih + band merah + hidung emas terbaca profil samping — LULOS.
+7. **Trofi + versus (Red Team F7) — DIPERBAIKI.** Trofi naik +0,4 m (bowl 6,5→6,9) dan mundur 0,7 m (z 0,1→−0,6) — tidak lagi menumpuk di atas tudung ELF. Kotak P2 kini "P2 DEMON — 1st in versus race — LAP 1/3 — 159 KM/H" (ordinal dinamis, tanpa "P1"); minimap + speedo P1 dipindah ke viewport kiri saat versus (CSS `#hud.versus`) — versus-proof p2Before = p2After identik, 0 error.
+8. **Lingkungan bar AAA minimal (Red Team F6) — DIKERJAKAN SEBAGIAN.** Kanopi broadleaf 3 ellipsoid gepeng besar + 2 kecil tumpang tindih + jitter seeded; semak pinggir jalan digepengkan; speckle tanah (alpha 0,22–0,57, 1.400 blotch, repeat 10→16) + rumpun rumput berkelompok (5 ellipsoid gepeng tiap ~24 sampel); kerb ke lat ±7,55 (tumpang tindih 0,25 m) dan duduk di ketinggian TEPI jalan (bukan lateral sendiri — di tikungan banking kerb lama melayang sampai 0,25 m); kembang api streak tipis (r 0,09, h 2,3) + titik kecil (r 0,14). Residu jujur di REVIEW.md #10–#13 (5 titik tepi Magma −0,28 m; tengah lintel arch masih di belakang fireball; top bar versus masih membentang penuh; bukan AAA penuh).

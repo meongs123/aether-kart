@@ -1,8 +1,8 @@
 [
   {
     "file": "01-cover-race.jpg",
-    "bytes": 114272,
-    "sha256": "8970504c266cb251c59f73d178d55e207bd3aed0fbaf7d39b9878a6d00cc1171",
+    "bytes": 118784,
+    "sha256": "21cbbe966d23b0af008fa2e236c122a7dd4bb6bc60d929c9f6dc27054b0ed0ee",
     "info": {
       "shot": "cover",
       "steps": 2211,
@@ -17,8 +17,8 @@
   },
   {
     "file": "02-character-select.jpg",
-    "bytes": 107765,
-    "sha256": "245d999ab579e08355cb80f285bf7dcbc3f8394bb7a36f6fe2a0c4030ea1b4d2",
+    "bytes": 109952,
+    "sha256": "65ebd6f1cbe5ef7cc93ec798a1f1307f91f97eafcd3f4c6e7a43f3fe5ad96df3",
     "info": {
       "shot": "select",
       "steps": 0,
@@ -33,8 +33,8 @@
   },
   {
     "file": "03-weapon-finish.jpg",
-    "bytes": 110307,
-    "sha256": "347de93753c82d8f6bc67251d1ef4f77e6bebb4be1fcc02426c4deadcebdd785",
+    "bytes": 122602,
+    "sha256": "1a85d13e53554c0f824f5cc62709b30fc768827a9e3d3eb325d19cb16312789b",
     "info": {
       "shot": "finish",
       "steps": 4140,
@@ -49,8 +49,8 @@
   },
   {
     "file": "04-adventure-trophy.jpg",
-    "bytes": 131760,
-    "sha256": "81aebefb5075bf4d547904acdd81567a729243fcc206cdee7244cb549a8c248a",
+    "bytes": 137282,
+    "sha256": "d407d8560905dfd5847eaf5e352dfdf0bcfc71da117c242d6d1efad27827ad71",
     "info": {
       "shot": "trophy",
       "steps": 9785,

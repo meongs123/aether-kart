@@ -9,9 +9,9 @@ AETHER KART — a 3D kart racer (Three.js r128, vendored, zero-network): 12 fant
 Pembanding: house game #2 (starter — bukan game balap) dan modal entry generik (top-down 2D,
 mobil geometris, oval datar, tanpa posisi, tanpa hasil finis).
 Target "must beat on every axis":
-- [x] Cover (768×480 DAN 300 px): track + kart + LAP 2/3 + 126 KM/H + P6 + Aether Fruit 10/10 JUICED + STAR MISSILE + TURBO II BOOST! + minimap bentuk lintasan + mystery crate + fruit line di depan + kincir angin di kejauhan — semua terbaca tanpa zoom.
+- [x] Cover (768×480 DAN 300 px): track + kart + LAP 2/3 + 127 KM/H + P6 + Aether Fruit 10/10 JUICED + STAR MISSILE + TURBO II BOOST! + minimap bentuk lintasan + mystery crate + fruit line di depan + kincir angin di kejauhan — semua terbaca tanpa zoom.
 - [x] 4 shot, 4 beat berbeda (mid-race drift / character select / weapon finish / trophy podium).
-- [x] Finish line yang berarti: shot 3 = STAR-MISSILE HIT! di LAP 3/3 + banner FINISH LINE + arch batu + garis kotak-kotak di frame (Magma Foundry, P5, gap ~35 m saat hit) + bola api besar + misil beku di titik hantam; shot 4 = hasil cup (P1–P3, +50/+30/+20, 100/100, 663 coins).
+- [x] Finish line yang berarti: shot 3 = STAR-MISSILE HIT! di LAP 3/3 + banner FINISH LINE + arch batu + garis kotak-kotak di frame (Magma Foundry, P6, gap ~35 m saat hit) + bola api besar + misil beku di titik hantam; shot 4 = hasil cup (P1–P3, +50/+30/+20, 100/100, 663 coins).
 
 ## Sumbu B — Kriteria 2: depth yang TERLIHAT
 - [x] Aether Fruit 0–10 di HUD, JUICED menyala saat 10/10; JUICED upgrade senjata (missile 58→70 m/s, turbo +34→+44 km/h).
@@ -21,7 +21,7 @@ Target "must beat on every axis":
 - [x] Drift 3-tier terlihat: percikan api roda belakang + bar TURBO I/II/III + speed lines (FOV 62→76 saat boost).
 
 ## Sumbu C — Kriteria 3+4: feel, polish, look
-- [x] Kecepatan terlihat: speedometer berubah antar shot (125 / 161 km/h), asap ban tebal + percikan drift + api turbo biru-oranye + speed lines di tepi layar saat boost.
+- [x] Kecepatan terlihat: speedometer berubah antar shot (127 / 149 km/h), asap ban tebal + percikan drift + api turbo biru-oranye + speed lines di tepi layar saat boost.
 - [x] Drift terbaca tanpa suara: shot 1 = TURBO II BOOST! + api turbo biru-oranye + asap ban + speed lines.
 - [x] Start terasa seperti start: countdown 3-2-1-GO + grid 6 kart (probe_laps: countdown gates the start).
 - [x] Art berlapis (HARAM geometris): kart = bodi ellipsoid membulat + hidung membulat + fender lengkung di atas roda + suspensi (strut + coil) + roda (ban + hub + 5 jari-jari + ring) + spoiler sayap melengkung + kaca kokpit; driver = torso silinder meruncing + bahu bulat + lengan silinder + sarung tangan + kaki silinder + sepatu membulat + trait per karakter (tanduk/sayap berlapis ellipsoid/halo/taring/dll); alam = pohon bertekstur kulit kayu + kanopi speckle (3 varian per track: broadleaf/pinus/mati-ember/awan) + semak + bunga + pagar kayu + reruntuhan berlintel + kincir + tribun + gerbang finish batu + terrain bergelombang mengikuti jalan.

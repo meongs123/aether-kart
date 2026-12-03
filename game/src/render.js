@@ -154,31 +154,49 @@ export function syncScene(built, race, time, dt, extraRace) {
     const target = race.racers.find((r) => r.spinTime > 0) || race.racers[1];
     const pose = race.arc.poseAt(target.s, target.lateral);
     const boom = new THREE.Group();
-    const outer = new THREE.Mesh(new THREE.SphereGeometry(5.0, 14, 10),
+    // v3b: fireball shrunk ~20% (outer 5.0 -> 4.0) so the FINISH LINE arch
+    // reads beside it instead of hiding behind it (QC v3 finding 2 — the
+    // arch was ~60% covered); the blast is still 8 m across.
+    const outer = new THREE.Mesh(new THREE.SphereGeometry(4.0, 14, 10),
       new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.92 }));
-    const mid = new THREE.Mesh(new THREE.SphereGeometry(3.4, 12, 10),
+    const mid = new THREE.Mesh(new THREE.SphereGeometry(2.7, 12, 10),
       new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0.95 }));
-    const core = new THREE.Mesh(new THREE.SphereGeometry(2.0, 12, 10),
+    const core = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 10),
       new THREE.MeshBasicMaterial({ color: 0xffd23b }));
     boom.add(outer); boom.add(mid); boom.add(core);
+    // Smoke puffs + a fire ring at the base of the blast (v3b): the flat
+    // orange ball read as a balloon; grey smoke and a ground ring sell the
+    // explosion and keep the fireball from being a plain sphere.
+    for (let i = 0; i < 5; i++) {
+      const sa = built.srng() * Math.PI * 2;
+      const smoke = new THREE.Mesh(new THREE.SphereGeometry(0.9 + built.srng() * 0.5, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0x8a8a8a, transparent: true, opacity: 0.55 }));
+      smoke.position.set(Math.cos(sa) * (2.0 + built.srng() * 1.4), -1.5 + built.srng() * 0.8, Math.sin(sa) * (2.0 + built.srng() * 1.4));
+      boom.add(smoke);
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.3, 8, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.9 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = -1.7; boom.add(ring);
     // Spark shards radiating from the blast (seeded directions — deterministic).
-    // They sit OUTSIDE the fireball (r 5.5–6.5 > outer 5.0) so they read as
+    // They sit OUTSIDE the fireball (r 4.8 > outer 4.0) so they read as
     // sparks instead of hiding inside the blast (v2 finish, first try).
     for (let i = 0; i < 12; i++) {
       const th = built.srng() * Math.PI * 2, ph = built.srng() * Math.PI;
       const sh = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.8, 5),
         new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffd23b : 0xff8a2a }));
-      sh.position.set(Math.sin(ph) * Math.cos(th) * 6.0, Math.cos(ph) * 4.0 + 0.6, Math.sin(ph) * Math.sin(th) * 6.0);
+      sh.position.set(Math.sin(ph) * Math.cos(th) * 4.8, Math.cos(ph) * 3.2 + 0.6, Math.sin(ph) * Math.sin(th) * 4.8);
       sh.rotation.set(built.srng() * 3, built.srng() * 3, 0);
       boom.add(sh);
     }
-    // Frozen missile OUTSIDE the blast, nose into it (8 m behind the blast
-    // centre, 4 m to the side, scaled 1.6x, yawed 0.6 rad off the flight
-    // line) so the rocket reads in SIDE profile — v3 first try aimed it
+    // Frozen missile OUTSIDE the blast, nose into it (v3b: 5 m behind the
+    // blast centre, 2.5 m to the side, scaled 2.2x — was 8 m / 4 m / 1.6x,
+    // which read only at full size and vanished at 300 px; closer + bigger
+    // keeps the rocket readable at 300 px). Yawed 0.6 rad off the flight
+    // line so the rocket reads in SIDE profile — v3 first try aimed it
     // dead at the blast, so the chase camera only saw its tail flame.
     const ghost = buildMissileMesh();
-    ghost.scale.setScalar(1.6);
-    ghost.position.set(-pose.tx * 8 + pose.nx * 4, -0.6, -pose.tz * 8 + pose.nz * 4);
+    ghost.scale.setScalar(2.2);
+    ghost.position.set(-pose.tx * 5 + pose.nx * 2.5, -0.4, -pose.tz * 5 + pose.nz * 2.5);
     ghost.rotation.y = pose.heading + 0.6;
     boom.add(ghost);
     boom.position.set(pose.x, pose.y + 2.2, pose.z);
@@ -213,26 +231,34 @@ export function syncScene(built, race, time, dt, extraRace) {
     sp.position.set(pose.x - pose.tx * 1.4 + (built.srng() - 0.5), pose.y + 0.4, pose.z - pose.tz * 1.4 + (built.srng() - 0.5));
     sp.rotation.x = Math.PI / 2; scene.add(sp);
     sparks.push({ mesh: sp, life: 0.35 });
-    // Turbo flame: 3-stage layered cone at each rear wheel while boosting
-    // (v3: the blue/white cores were SHORTER than the orange envelope, so the
-    // camera (behind the kart) only ever saw flat orange triangles. Now the
-    // hottest core pokes furthest toward the camera: white tip, blue ring,
-    // orange envelope — it reads as fire, not a fin).
+    // Turbo flame: layered cones + a yawed side tongue at each rear wheel
+    // while boosting (v3b: the old 3 concentric 6-sided cones shared one
+    // axis, so the chase camera (behind the kart) only saw a flat orange
+    // triangle — a fin, not fire — and it vanished at 300 px. The cones now
+    // tilt UP-BACK ~35 deg, so the camera sees their side profiles as
+    // elongated flame tongues licking up from the exhausts instead of
+    // tip-on discs (the second v3b try, cones aimed straight at the camera,
+    // read as two orange eyeballs). The hottest core still pokes furthest
+    // out, and the off-axis tongue breaks the single-triangle silhouette
+    // into an irregular flame that survives a 300 px downscale. NO base
+    // spheres: the first v3b try added orange/yellow sphere blobs at the
+    // exhaust and they read as two giant balloons glued to the kart.)
     if (p.boostTime > 0) {
       [-0.8, 0.8].forEach((lat) => {
         const fp = race.arc.poseAt(p.s, p.lateral + lat);
-        const outer = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.5, 6),
-          new THREE.MeshBasicMaterial({ color: 0xff8a2a }));
-        outer.position.set(fp.x - fp.tx * 1.7, fp.y + 0.45, fp.z - fp.tz * 1.7);
-        outer.rotation.x = -Math.PI / 2; scene.add(outer); sparks.push({ mesh: outer, life: 0.3 });
-        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.9, 6),
-          new THREE.MeshBasicMaterial({ color: 0x3fb8ff }));
-        inner.position.set(fp.x - fp.tx * 1.7, fp.y + 0.45, fp.z - fp.tz * 1.7);
-        inner.rotation.x = -Math.PI / 2; scene.add(inner); sparks.push({ mesh: inner, life: 0.3 });
-        const core = new THREE.Mesh(new THREE.ConeGeometry(0.1, 2.2, 6),
-          new THREE.MeshBasicMaterial({ color: 0xffffff }));
-        core.position.set(fp.x - fp.tx * 1.7, fp.y + 0.45, fp.z - fp.tz * 1.7);
-        core.rotation.x = -Math.PI / 2; scene.add(core); sparks.push({ mesh: core, life: 0.3 });
+        const bx = fp.x - fp.tx * 1.7, by = fp.y + 0.45, bz = fp.z - fp.tz * 1.7;
+        const mkCone = (r, h, color, op, dx, dy, dz, yaw, tilt) => {
+          const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8),
+            new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op }));
+          c.position.set(bx + dx, by + dy, bz + dz);
+          c.rotation.set(-Math.PI / 2 + tilt, yaw, 0); scene.add(c); sparks.push({ mesh: c, life: 0.3 });
+        };
+        mkCone(0.45, 1.8, 0xff8a2a, 0.92, 0, 0, 0, 0, 0.6);
+        mkCone(0.28, 2.1, 0x3fb8ff, 0.95, 0, 0.05, 0, 0, 0.6);
+        mkCone(0.16, 2.4, 0xffffff, 1, 0, 0.1, 0, 0, 0.6);
+        // Side tongue: same fire, yawed off-axis with a seeded lateral offset.
+        const side = built.srng() - 0.5;
+        mkCone(0.3, 1.4, 0xff6a1a, 0.9, fp.nx * side * 0.9, -0.05, fp.nz * side * 0.9, side * 0.7, 0.45);
       });
     }
     // Tyre smoke: thick grey puffs at the rear wheels while drifting.

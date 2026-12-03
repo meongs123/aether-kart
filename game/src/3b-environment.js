@@ -29,15 +29,17 @@ export function speckleTexture(rng, base, blotches, size) {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
   const x = cv.getContext('2d');
   x.fillStyle = base; x.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1400; i++) {
     x.fillStyle = blotches[Math.floor(rng() * blotches.length)];
-    x.globalAlpha = 0.12 + rng() * 0.25;
+    x.globalAlpha = 0.22 + rng() * 0.35;
     const r = 1 + rng() * (size || 7);
     x.beginPath(); x.arc(rng() * 256, rng() * 256, r, 0, 7); x.fill();
   }
   x.globalAlpha = 1;
   const tex = new THREE.CanvasTexture(cv);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(10, 10);
+  // v3b: repeat 16 (was 10) + stronger blotch alpha, so the speckle reads
+  // at 1280 px instead of washing out to flat colour under Lambert + fog.
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(16, 16);
   return tex;
 }
 // Bark texture: vertical dark streaks on a brown base.
@@ -61,21 +63,58 @@ function barkTexture(rng) {
 // dip (v3 cover bug: the Esses sit at -2.25 m and the flat disc at -0.05 hid
 // the whole shot). The terrain follows the road instead.
 export function terrainHeightAt(arc, x, z) {
-  const S = arc.samples;
-  let best = 1e9, bi = 0;
-  for (let i = 0; i < S.length; i++) {
-    const dx = x - S[i][0], dz = z - S[i][1];
-    const d = dx * dx + dz * dz;
-    if (d < best) { best = d; bi = i; }
+  const S = arc.samples, N = S.length;
+  // Exact projection onto the track polyline: closest point on any segment.
+  // v3b (QC v3 finding 1 — terrain buried 27-55% of every road): the old
+  // nearest-SAMPLE lookup was wrong twice over. (1) (bi/S.length)*length
+  // assumed uniform sample spacing; real spacing is non-uniform (max error
+  // 26-47 m), so elevationAt(s) was up to ~1 m off. (2) Near max-bank
+  // corners the road tilts 2.1 m across its 14 m width (bank 0.30 x 7 m),
+  // but the nearest sample's bank/lateral did not match the query point —
+  // the coarse 5.8 m ground grid then buried the LOW edge of the ribbon
+  // (worst -1.33 m at Magma s=179). Exact projection gives the correct s,
+  // lateral and bank for every query point, so the terrain follows the
+  // banked road surface instead of a neighbouring sample's height.
+  let best = 1e9, bestS = 0, bestLat = 0;
+  for (let i = 0; i < N; i++) {
+    const ax = S[i][0], az = S[i][1];
+    const bx = S[(i + 1) % N][0], bz = S[(i + 1) % N][1];
+    const abx = bx - ax, abz = bz - az;
+    const len2 = abx * abx + abz * abz || 1;
+    let t = ((x - ax) * abx + (z - az) * abz) / len2;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = ax + abx * t, pz = az + abz * t;
+    const dx = x - px, dz = z - pz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < best) {
+      best = d2;
+      bestS = arc.cum[i] + t * (arc.cum[i + 1] - arc.cum[i]);
+      const il = 1 / Math.sqrt(len2);
+      bestLat = dx * (-abz * il) + dz * (abx * il); // offset dot normal (-tz, tx)
+    }
   }
   const d = Math.sqrt(best);
   if (d > 40) return 0;
-  const s = (bi / S.length) * arc.length;
-  const pose = arc.poseAt(s, 0);
-  const lat = (x - S[bi][0]) * pose.nx + (z - S[bi][1]) * pose.nz;
-  const edge = pose.y + Math.max(-7, Math.min(7, lat)) * pose.bank;
+  const pose = arc.poseAt(bestS, 0);
+  const edge = pose.y + Math.max(-7, Math.min(7, bestLat)) * pose.bank;
   const w = d <= 12 ? 1 : (40 - d) / 28;
-  return edge * w;
+  // Dip the terrain below the road near the centreline (fading to 0 at 40 m):
+  // the ground mesh is a coarse 5.8 m grid, so linear interpolation between
+  // vertices can still poke above the ribbon. The base 0.6 m covers the
+  // elevation slope; the bank term covers the tilt: in S-curves the bank
+  // flips sign within one grid cell, so a vertex 6 m along-track can sit on
+  // a plane tilted the opposite way — up to ~1.3 m above the low edge of the
+  // ribbon (Magma s=179, worst case). maxBank over ±8 m of arc makes the dip
+  // 0.6 m on straights and up to 1.65 m at max bank (0.30), which keeps the
+  // asphalt clear everywhere; it reads as a berm/apron beside the road.
+  let maxBank = 0;
+  for (let ds = -8; ds <= 8; ds += 2) {
+    const b = Math.abs(arc.poseAt(bestS + ds, 0).bank);
+    if (b > maxBank) maxBank = b;
+  }
+  const dipBase = 0.6 + 7 * maxBank * 0.5;
+  const dip = d <= 12 ? dipBase : dipBase * (40 - d) / 28;
+  return edge * w - dip;
 }
 
 // Environment: ground, trees, ruins, windmill, stands, fences, clouds, sun.
@@ -139,18 +178,19 @@ export function buildEnvironment(scene, arc, track, rng) {
         tier.position.y = y; tier.castShadow = true; t.add(tier);
       });
     } else {
-      // Broadleaf: bark trunk + 5 layered foliage blobs + bush, colour-varied.
+      // Broadleaf: bark trunk + flattened overlapping canopy ellipsoids
+      // (v3b: 5 round spheres read as ball-on-cylinder from the chase cam —
+      // 3 big squashed ellipsoids + 2 small ones, seeded jitter, read as a
+      // layered canopy) + a squashed bush, colour-varied.
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.55, 3.4, 8), barkMat);
       trunk.position.y = 1.7; trunk.castShadow = true; t.add(trunk);
       const g = [0x1f5a2a, 0x2f7a3a, 0x3a8a44, 0x4aa84f, 0x6ab85a];
-      [[0, 4.0, 0, 2.3, 0], [1.2, 5.0, 0.4, 1.7, 1], [-1.1, 4.9, -0.4, 1.6, 2], [0.4, 5.9, -0.3, 1.5, 3], [-0.5, 3.4, 0.5, 1.5, 0]].forEach(([bx, by, bz, br, gi]) => {
-        const blob = new THREE.Mesh(new THREE.SphereGeometry(br, 12, 9),
-          new THREE.MeshLambertMaterial({ map: leafTex, color: track.id === 'sky' ? leafCols[gi % 3] : g[gi] }));
-        blob.position.set(bx, by, bz); blob.castShadow = true; t.add(blob);
+      [[0, 4.2, 0, 2.5, 1.5, 2.2, 0], [1.3, 5.0, 0.5, 1.8, 1.2, 1.6, 1], [-1.2, 4.9, -0.5, 1.7, 1.15, 1.5, 2], [0.5, 5.9, -0.4, 1.4, 0.95, 1.3, 3], [-0.6, 3.5, 0.6, 1.3, 0.9, 1.2, 0]].forEach(([bx, by, bz, rx, ry, rz, gi]) => {
+        const blob = ell(rx, ry, rz, track.id === 'sky' ? leafCols[gi % 3] : g[gi],
+          bx + (rng() - 0.5) * 0.5, by, bz + (rng() - 0.5) * 0.5, { map: leafTex });
+        blob.castShadow = true; t.add(blob);
       });
-      const bush = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8),
-        new THREE.MeshLambertMaterial({ map: leafTex, color: leafCols[1] }));
-      bush.position.set(1.4, 0.5, 0.6); t.add(bush);
+      t.add(ell(1.1, 0.6, 0.9, leafCols[1], 1.4, 0.5, 0.6, { map: leafTex }));
     }
     t.scale.setScalar(s); t.position.set(x, terrainHeightAt(arc, x, z), z);
     t.userData.tree = true; scene.add(t); trees.push(t);
@@ -211,10 +251,12 @@ export function buildEnvironment(scene, arc, track, rng) {
       post.rotation.y = pose.heading; scene.add(post);
     });
     if (i % 16 === 0) {
+      // Roadside bush: 3 squashed overlapping ellipsoids (v3b: round spheres
+      // read as balls on the grass — flattened reads as a shrub).
       const bush = new THREE.Group();
-      bush.add(sph(0.9, 0x2f7a3a, 0, 0.5, 0));
-      bush.add(sph(0.6, 0x3a8a44, 0.6, 0.7, 0.2));
-      bush.add(sph(0.55, 0x2a6a32, -0.55, 0.65, -0.2));
+      bush.add(ell(1.0, 0.55, 0.8, 0x2f7a3a, 0, 0.5, 0));
+      bush.add(ell(0.7, 0.45, 0.55, 0x3a8a44, 0.6, 0.7, 0.2));
+      bush.add(ell(0.6, 0.4, 0.5, 0x2a6a32, -0.55, 0.65, -0.2));
       const bp = arc.poseAt(s, (i % 32 === 0 ? 12.5 : -12.5));
       bush.position.set(bp.x, terrainHeightAt(arc, bp.x, bp.z), bp.z); scene.add(bush);
       // Flower tuft: 3 small bright blooms on green stems.
@@ -224,6 +266,18 @@ export function buildEnvironment(scene, arc, track, rng) {
         scene.add(cyl(0.04, 0.04, 0.5, 0x2f7a3a, fp.x, fy + 0.25, fp.z));
         scene.add(sph(0.16, fc, fp.x, fy + 0.55, fp.z));
       });
+    }
+    if (i % 24 === 0) {
+      // Grass tuft cluster (v3b): 5 small flattened green ellipsoids hugging
+      // the road edge, so the near-road ground reads as textured grass
+      // instead of flat speckle at 1280 px.
+      const gp0 = arc.poseAt(s, (i % 48 === 0 ? 11.5 : -11.5));
+      const gy = terrainHeightAt(arc, gp0.x, gp0.z);
+      for (let k = 0; k < 5; k++) {
+        const ox = (rng() - 0.5) * 2.2, oz = (rng() - 0.5) * 1.4;
+        scene.add(ell(0.3 + rng() * 0.2, 0.22 + rng() * 0.12, 0.3 + rng() * 0.2,
+          [0x2f7a3a, 0x3a8a44, 0x4aa84f][k % 3], gp0.x + ox, gy + 0.2, gp0.z + oz));
+      }
     }
   }
   // Clouds: layered white puffs with a shaded underside + elongated drifters.

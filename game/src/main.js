@@ -189,6 +189,8 @@ function poseFor(race, kartState) {
 function render(dt) {
   if (!built || !state.race) return;
   const race = state.race;
+  // Versus: keep P1's minimap/speedo inside the left viewport (v3b).
+  if (hud.hud) hud.hud.classList.toggle('versus', state.mode === 'versus');
   const time = race.time;
   syncScene(built, race, time, dt, state.mode === 'versus' ? state.versusRace : null);
   if (state.screen === 'trophy' && state.podiumCam) {

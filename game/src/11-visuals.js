@@ -162,18 +162,20 @@ export function buildPodiumGroup(podiumChars, seed) {
       g.add(fig);
     }
   });
-  // Gold trophy cup HIGH above the winner's head (bowl y 6.5: the v2 trophy
-  // at 5.6 sat at head height and hid behind the tree canopy behind the podium).
+  // Gold trophy cup HIGH above the winner's head AND 0.7 m behind them
+  // (bowl y 6.9, z -0.6: v3b — at 6.5/z 0.1 the stem stacked exactly on the
+  // ELF hood tip in shot 04; pushed up +0.4 and back, the cup clears the
+  // hood and reads as held above the champion).
   const gold = new THREE.MeshPhongMaterial({ color: 0xffd23b, shininess: 130, emissive: 0x664400 });
   const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.3, 0.7, 16), gold);
-  bowl.position.set(0, 6.5, 0.1); g.add(bowl);
+  bowl.position.set(0, 6.9, -0.6); g.add(bowl);
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.7, 10), gold);
-  stem.position.set(0, 5.8, 0.1); g.add(stem);
+  stem.position.set(0, 6.2, -0.6); g.add(stem);
   const tbase = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, 0.7), gold);
-  tbase.position.set(0, 5.35, 0.1); g.add(tbase);
+  tbase.position.set(0, 5.75, -0.6); g.add(tbase);
   [-1, 1].forEach((s) => {
     const h = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.07, 8, 16), gold);
-    h.position.set(s * 0.62, 6.4, 0.1); g.add(h);
+    h.position.set(s * 0.62, 6.8, -0.6); g.add(h);
   });
   // Winner's kart, repainted gold, parked to the RIGHT of the podium, angled —
   // v2 parked it dead-centre in front, hiding the 1st-place driver's legs.
@@ -186,9 +188,11 @@ export function buildPodiumGroup(podiumChars, seed) {
     });
     k.group.position.set(4.9, 0, 3.0); k.group.rotation.y = -0.7; g.add(k.group);
   }
-  // Fireworks: 3 RADIAL bursts (gold / red / blue) — 12 streak cones pointing
-  // out from a bright core + a few sparks, so they read as bursts, not
-  // scattered balls (v2 defect #5).
+  // Fireworks: 3 RADIAL bursts (gold / red / blue) — thin streak lines
+  // radiating from a bright core + dots at their tips (v3b: the old 0.16 r
+  // cones read as an asterisk/star; thin 0.09 r streaks + small dots read
+  // as firework trails), so they read as bursts, not scattered balls
+  // (v2 defect #5).
   const burstCols = [0xffd23b, 0xff5a3b, 0x3fb8ff];
   burstCols.forEach((col, bi) => {
     const b = new THREE.Group();
@@ -198,14 +202,14 @@ export function buildPodiumGroup(podiumChars, seed) {
     for (let i = 0; i < 12; i++) {
       const th = rng() * Math.PI * 2, ph = rng() * Math.PI;
       const dir = new THREE.Vector3(Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th));
-      const streak = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.7, 5),
+      const streak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 2.3, 5),
         new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffffff : col }));
-      streak.position.copy(dir).multiplyScalar(1.9);
+      streak.position.copy(dir).multiplyScalar(2.1);
       streak.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
       b.add(streak);
-      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6),
+      const spark = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6),
         new THREE.MeshBasicMaterial({ color: col }));
-      spark.position.copy(dir).multiplyScalar(3.0 + rng() * 0.7);
+      spark.position.copy(dir).multiplyScalar(3.4 + rng() * 0.7);
       b.add(spark);
     }
     b.position.set([-4.5, 0, 4.5][bi], 9.5 + bi * 1.4, -1.5);

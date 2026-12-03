@@ -1,8 +1,8 @@
 {
   "tag": "post",
   "start": {
-    "speedKmh": "6",
-    "countdown": ""
+    "speedKmh": "0",
+    "countdown": "GO!"
   },
   "mid": {
     "speedKmh": "149"
